@@ -1,5 +1,13 @@
 [
   {
+    "id": "blackjack-trainer",
+    "name": "Casino Blackjack Trainer",
+    "description": "Learn casino Blackjack and Basic Strategy with a 6-deck shoe, live coaching, plain-English explanations, practice drills, and an interactive strategy chart.",
+    "path": "./apps/blackjack-trainer/",
+    "icon": "♠️",
+    "tags": ["games", "trainer"]
+  },
+  {
     "id": "video-poker-trainer",
     "name": "Video Poker Trainer",
     "description": "Exact 32-hold EV solver for 5-coin video poker (Bonus Poker, Double Bonus, Jacks or Better, TDB, DDB) with instant coaching feedback.",
