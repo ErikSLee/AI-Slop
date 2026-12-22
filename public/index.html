@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1020" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)" />
+  <title>AI-Slop</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">✨</div>
+        <div>
+          <h1>AI-Slop</h1>
+          <p class="subtitle">Small AI-assisted apps, accessible anywhere</p>
+        </div>
+      </div>
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle color theme" title="Toggle theme">
+        🌗
+      </button>
+    </header>
+
+    <section class="controls" aria-label="Filter apps">
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true">🔍</span>
+        <input
+          id="search-input"
+          type="search"
+          placeholder="Search apps..."
+          autocomplete="off"
+          aria-label="Search apps"
+        />
+      </div>
+      <div id="tag-bar" class="tag-bar" role="tablist" aria-label="Filter by tag"></div>
+    </section>
+
+    <main>
+      <div id="app-grid" class="app-grid" aria-live="polite"></div>
+      <div id="empty-state" class="empty-state" hidden>
+        <p>No apps match your filter.</p>
+        <button id="reset-filters" class="btn" type="button">Show all apps</button>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <span>Hosted on Cloudflare Workers</span>
+      <span>•</span>
+      <span>Add new apps in <code>public/apps/</code> &amp; <code>public/apps.json</code></span>
+    </footer>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

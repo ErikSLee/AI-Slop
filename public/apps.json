@@ -1,0 +1,10 @@
+[
+  {
+    "id": "scratchpad",
+    "name": "Quick Scratchpad",
+    "description": "Instant, auto-saved notepad with word and character counts. Great for drafting prompts or jotting notes on any device.",
+    "path": "./apps/scratchpad/",
+    "icon": "📝",
+    "tags": ["utility", "notes"]
+  }
+]
