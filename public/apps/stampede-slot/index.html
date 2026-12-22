@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Stampede Classic Slot — AI-Slop</title>
+  <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background: radial-gradient(circle at 50% 0%, #2a1410 0%, #12090a 55%, #09060a 100%);
+      color: #f8fafc;
+      min-height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+    /* Vintage Brass & Chrome Cabinet */
+    .cabinet-outer {
+      background: linear-gradient(160deg, #5c3a1e 0%, #3a1f10 35%, #23110a 100%);
+      border: 3px solid #d4a44a;
+      box-shadow:
+        0 25px 60px rgba(0, 0, 0, 0.75),
+        inset 0 2px 4px rgba(255, 226, 150, 0.45),
+        inset 0 -4px 12px rgba(0, 0, 0, 0.7);
+    }
+    .chrome-bezel {
+      background: linear-gradient(180deg, #e2e8f0 0%, #94a3b8 30%, #475569 65%, #cbd5e1 100%);
+      padding: 6px;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65), inset 0 1px 2px rgba(255, 255, 255, 0.85);
+    }
+    .marquee-glass {
+      background: radial-gradient(ellipse at 50% 40%, #991b1b 0%, #5c0f12 60%, #2b0709 100%);
+      border: 2px solid #f59e0b;
+      box-shadow: inset 0 0 26px rgba(251, 191, 36, 0.25), 0 0 18px rgba(245, 158, 11, 0.25);
+    }
+    .marquee-title {
+      font-family: Georgia, "Times New Roman", serif;
+      letter-spacing: 0.14em;
+      background: linear-gradient(180deg, #fef08a 0%, #f59e0b 55%, #b45309 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
+    }
+    /* Chase bulbs */
+    .bulb {
+      width: 9px;
+      height: 9px;
+      border-radius: 9999px;
+      background: #451a03;
+      border: 1px solid #b45309;
+      transition: background 0.12s, box-shadow 0.12s;
+    }
+    .bulb.lit {
+      background: #fef08a;
+      box-shadow: 0 0 10px 2px #facc15;
+    }
+    /* Reel Window (Curved mechanical stepper look) */
+    .reel-window-frame {
+      background: #0b0d12;
+      border-radius: 12px;
+      padding: 10px;
+      position: relative;
+      box-shadow: inset 0 6px 18px rgba(0, 0, 0, 0.9);
+    }
+    .reel-viewport {
+      height: 216px; /* 3 visible rows x 72px */
+      overflow: hidden;
+      border-radius: 8px;
+      position: relative;
+      background: linear-gradient(180deg, #e8e2d5 0%, #fffdf8 28%, #ffffff 50%, #fffdf8 72%, #dcd5c5 100%);
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+    }
+    /* Cylindrical curved glass shadow overlay */
+    .reel-viewport::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(
+        180deg,
+        rgba(0, 0, 0, 0.56) 0%,
+        rgba(0, 0, 0, 0.18) 22%,
+        rgba(255, 255, 255, 0.08) 42%,
+        rgba(255, 255, 255, 0.0) 50%,
+        rgba(0, 0, 0, 0.18) 78%,
+        rgba(0, 0, 0, 0.58) 100%
+      );
+      z-index: 4;
+    }
+    .reel-strip {
+      will-change: transform;
+    }
+    .reel-cell {
+      height: 72px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+      user-select: none;
+    }
+    .payline-bar {
+      position: absolute;
+      left: 4px;
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      height: 4px;
+      background: linear-gradient(90deg, #ef4444, rgba(239, 68, 68, 0.35), #ef4444);
+      pointer-events: none;
+      z-index: 6;
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.8);
+    }
+    .payline-bar.win-flash {
+      background: linear-gradient(90deg, #facc15, #fef08a, #facc15);
+      box-shadow: 0 0 14px 3px rgba(250, 204, 21, 0.95);
+      height: 5px;
+    }
+    /* LED digital readout */
+    .led-display {
+      background: #09090b;
+      border: 2px solid #3f3f46;
+      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.95);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: #ef4444;
+      text-shadow: 0 0 10px rgba(239, 68, 68, 0.8);
+    }
+    .led-amber {
+      color: #fbbf24;
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.75);
+    }
+    .led-green {
+      color: #4ade80;
+      text-shadow: 0 0 10px rgba(74, 222, 128, 0.75);
+    }
+    /* Physical Pull Lever */
+    .lever-mount {
+      width: 22px;
+      height: 76px;
+      background: linear-gradient(90deg, #64748b, #e2e8f0, #475569);
+      border-radius: 0 10px 10px 0;
+      border: 1px solid #94a3b8;
+      position: relative;
+      box-shadow: 4px 4px 12px rgba(0, 0, 0, 0.6);
+    }
+    .lever-arm {
+      position: absolute;
+      left: 12px;
+      bottom: 34px;
+      width: 12px;
+      height: 118px;
+      background: linear-gradient(90deg, #94a3b8, #f8fafc, #64748b);
+      border-radius: 6px;
+      transform-origin: bottom center;
+      transition: transform 0.28s cubic-bezier(0.34, 1.4, 0.64, 1);
+      cursor: pointer;
+    }
+    .lever-arm.pulled {
+      transform: rotateX(68deg) scaleY(0.45) translateY(55px);
+    }
+    .lever-knob {
+      position: absolute;
+      top: -20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 30%, #fca5a5 0%, #dc2626 45%, #7f1d1d 100%);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.65), inset 0 2px 4px rgba(255, 255, 255, 0.55);
+      border: 1px solid #991b1b;
+    }
+    .arcade-btn {
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .arcade-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.55);
+    }
+    .pay-row-hit {
+      background: rgba(250, 204, 21, 0.25) !important;
+      outline: 1.5px solid #facc15;
+    }
+    .symbol-bar {
+      font-family: Impact, "Arial Black", sans-serif;
+      letter-spacing: 0.06em;
+      line-height: 0.92;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 2px solid #1e293b;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      color: #fef08a;
+      text-shadow: 0 1px 0 #000;
+    }
+    .symbol-seven {
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 900;
+      font-size: 2.35rem;
+      line-height: 1;
+      color: #dc2626;
+      text-shadow: 0 2px 0 #7f1d1d, 0 0 8px rgba(220, 38, 38, 0.35);
+    }
+    .stampede-wild-badge {
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      background: linear-gradient(180deg, #f59e0b, #b45309);
+      color: #111827;
+      padding: 1px 5px;
+      border-radius: 4px;
+      margin-top: -2px;
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-5">
+  <div class="max-w-4xl mx-auto space-y-4">
+
+    <!-- Top Utility Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/75 border border-amber-500/30 rounded-xl px-3.5 py-2.5">
+      <div class="flex items-center gap-2.5">
+        <a href="../../" class="text-xs px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 hover:text-white transition">
+          ← AI-Slop
+        </a>
+        <div>
+          <div class="text-sm font-semibold text-amber-300 leading-tight">Stampede Classic 3-Reel</div>
+          <div class="text-[11px] text-slate-400">Vintage mechanical stepper emulator · Weighted reels · Wild 2×/4× Stampede</div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="denomSelect" class="text-xs rounded-lg border border-slate-700 bg-slate-900 text-amber-200 px-2 py-1.5">
+          <option value="0.25">25¢ Denom</option>
+          <option value="1" selected>$1.00 Denom</option>
+          <option value="5">$5.00 Denom</option>
+        </select>
+        <button id="muteBtn" class="text-xs px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 transition">
+          🔊 Sound On
+        </button>
+        <button id="toggleMathBtn" class="text-xs px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 transition">
+          How It Works
+        </button>
+        <button id="reloadCreditsBtn" class="text-xs px-2.5 py-1.5 rounded-lg border border-amber-600/50 bg-amber-950/60 text-amber-200 hover:bg-amber-900/60 transition">
+          +100 Credits
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible "How Old-Time Stepper Slots Work" Drawer -->
+    <div id="mathPanel" class="hidden bg-slate-950/90 border border-amber-500/30 rounded-xl p-4 text-xs sm:text-sm text-slate-300 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-amber-400">Inside a Classic 3-Reel Stepper Slot</h2>
+        <button id="closeMathBtn" class="text-xs text-slate-400 hover:text-white">Close ✕</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs leading-relaxed">
+        <div class="bg-slate-900/80 rounded-lg p-3 space-y-1">
+          <div class="font-semibold text-amber-200">1. Virtual Reel Mapping</div>
+          <p class="text-slate-400">Real vintage stepper slots look like they have 22 stops per reel, but a microprocessor maps 64+ virtual stops onto those physical positions — making Blanks and Cherries common while Jackpot <strong>STAMPEDE</strong> symbols stay rare.</p>
+        </div>
+        <div class="bg-slate-900/80 rounded-lg p-3 space-y-1">
+          <div class="font-semibold text-amber-200">2. Stampede Wild Multipliers</div>
+          <p class="text-slate-400">The <strong>🐃 STAMPEDE</strong> symbol is Wild! One Wild on the payline multiplies your win <strong>2×</strong>; two Wilds multiply it <strong>4×</strong>! Three Wilds hit the top Stampede Jackpot.</p>
+        </div>
+        <div class="bg-slate-900/80 rounded-lg p-3 space-y-1">
+          <div class="font-semibold text-amber-200">3. Why Max Coin (3 Coins) Pays More</div>
+          <p class="text-slate-400">Just like real classic 3-coin machines, Coin 1 &amp; Coin 2 scale linearly (800 → 1,600), while Coin 3 unlocks the <strong>2,500-credit Jackpot bonus</strong> (extra +100 credits on top).</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN SLOT CABINET + LEVER WRAPPER -->
+    <div class="flex items-center justify-center">
+      <div class="relative flex items-center w-full max-w-[680px]">
+        <!-- CABINET BODY -->
+        <div class="cabinet-outer rounded-2xl p-3 sm:p-5 w-full space-y-3.5">
+
+          <!-- TOP GLASS MARQUEE -->
+          <div class="marquee-glass rounded-xl px-3 py-2.5 space-y-2">
+            <div id="topBulbs" class="flex justify-between px-1"></div>
+            <div class="text-center">
+              <div class="marquee-title text-2xl sm:text-4xl font-black">🐃 STAMPEDE 🐃</div>
+              <div class="text-[11px] uppercase tracking-[0.25em] text-amber-200/85 font-semibold">
+                Wild 2× / 4× Multiplier · Classic 3-Reel Stepper
+              </div>
+            </div>
+            <div id="bottomBulbs" class="flex justify-between px-1"></div>
+          </div>
+
+          <!-- ILLUMINATED GLASS PAYTABLE -->
+          <div class="bg-slate-950/90 border border-amber-500/40 rounded-xl p-2.5 sm:p-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] sm:text-xs font-mono">
+              <!-- Column headers on mobile/desktop -->
+              <div class="flex justify-between text-amber-400/80 border-b border-amber-500/20 pb-1 mb-0.5 font-semibold">
+                <span>COMBINATION</span>
+                <span class="flex gap-3">
+                  <span id="hdrCol1" class="w-9 text-right">1 CR</span>
+                  <span id="hdrCol2" class="w-9 text-right">2 CR</span>
+                  <span id="hdrCol3" class="w-11 text-right text-yellow-300">3 CR</span>
+                </span>
+              </div>
+              <div class="hidden sm:flex justify-between text-amber-400/80 border-b border-amber-500/20 pb-1 mb-0.5 font-semibold">
+                <span>COMBINATION</span>
+                <span class="flex gap-3">
+                  <span class="w-9 text-right">1 CR</span>
+                  <span class="w-9 text-right">2 CR</span>
+                  <span class="w-11 text-right text-yellow-300">3 CR</span>
+                </span>
+              </div>
+
+              <!-- Paytable Rows (dynamically populated) -->
+              <div id="paytableCol1" class="space-y-0.5"></div>
+              <div id="paytableCol2" class="space-y-0.5"></div>
+            </div>
+          </div>
+
+          <!-- CHROME REEL WINDOW -->
+          <div class="chrome-bezel">
+            <div class="reel-window-frame">
+              <div id="paylineBar" class="payline-bar"></div>
+              <div class="grid grid-cols-3 gap-2 sm:gap-3">
+                <div class="reel-viewport"><div id="reel0" class="reel-strip"></div></div>
+                <div class="reel-viewport"><div id="reel1" class="reel-strip"></div></div>
+                <div class="reel-viewport"><div id="reel2" class="reel-strip"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- WIN BANNER & LED DIGITAL READOUTS -->
+          <div class="space-y-2.5">
+            <div id="winBanner" class="text-center text-xs sm:text-sm font-semibold min-h-[22px] text-amber-200 tracking-wide">
+              Pull the lever or press <span class="text-yellow-300">SPIN</span> (Space) to play!
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div class="led-display rounded-lg px-2.5 py-1.5 text-center">
+                <div class="text-[10px] uppercase tracking-widest text-slate-400 font-sans">Credits</div>
+                <div id="ledCredits" class="text-lg sm:text-2xl font-bold tabular-nums led-amber">100</div>
+              </div>
+              <div class="led-display rounded-lg px-2.5 py-1.5 text-center">
+                <div class="text-[10px] uppercase tracking-widest text-slate-400 font-sans">Bet</div>
+                <div id="ledBet" class="text-lg sm:text-2xl font-bold tabular-nums">3</div>
+              </div>
+              <div class="led-display rounded-lg px-2.5 py-1.5 text-center">
+                <div class="text-[10px] uppercase tracking-widest text-slate-400 font-sans">Winner Paid</div>
+                <div id="ledPaid" class="text-lg sm:text-2xl font-bold tabular-nums led-green">0</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CABINET BUTTON DECK -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+            <button id="btnBetOne" class="arcade-btn py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-slate-950 font-extrabold text-xs sm:text-sm uppercase tracking-wider disabled:opacity-40">
+              Bet One
+            </button>
+            <button id="btnMaxBet" class="arcade-btn py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider disabled:opacity-40">
+              Play Max (3)
+            </button>
+            <button id="btnAuto" class="arcade-btn py-2.5 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs sm:text-sm uppercase tracking-wider">
+              Auto: Off
+            </button>
+            <button id="btnSpin" class="arcade-btn py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm sm:text-base uppercase tracking-wider disabled:opacity-40">
+              SPIN
+            </button>
+          </div>
+        </div>
+
+        <!-- PHYSICAL PULL HANDLE (visible on sm+ screens) -->
+        <div class="hidden sm:flex items-center -ml-0.5 select-none">
+          <div class="lever-mount">
+            <div id="leverArm" class="lever-arm" title="Pull lever to spin!">
+              <div class="lever-knob"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Session Stats Footer -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+      <div class="bg-slate-950/75 border border-slate-800 rounded-xl px-3 py-2">
+        <div class="text-slate-400">Cash Value</div>
+        <div id="statCash" class="text-base font-bold font-mono text-emerald-400">$100.00</div>
+      </div>
+      <div class="bg-slate-950/75 border border-slate-800 rounded-xl px-3 py-2">
+        <div class="text-slate-400">Total Spins</div>
+        <div id="statSpins" class="text-base font-bold font-mono text-slate-100">0</div>
+      </div>
+      <div class="bg-slate-950/75 border border-slate-800 rounded-xl px-3 py-2">
+        <div class="text-slate-400">Biggest Hit</div>
+        <div id="statBestHit" class="text-base font-bold font-mono text-amber-300">0 cr</div>
+      </div>
+      <div class="bg-slate-950/75 border border-slate-800 rounded-xl px-3 py-2">
+        <div class="text-slate-400">Session Return</div>
+        <div id="statRtp" class="text-base font-bold font-mono text-slate-100">—</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // 1. SYMBOLS, WEIGHTED REEL STRIPS & PAYTABLE
+      // ============================================================
+      const SYMBOLS = {
+        WILD:    { id: 'WILD',    label: '🐃', name: 'Stampede Wild' },
+        SEVEN:   { id: 'SEVEN',   label: '7',  name: 'Red 7' },
+        MUSTANG: { id: 'MUSTANG', label: '🐎', name: 'Mustang' },
+        BAR3:    { id: 'BAR3',    label: '3BAR', name: 'Triple BAR' },
+        BAR2:    { id: 'BAR2',    label: '2BAR', name: 'Double BAR' },
+        BAR1:    { id: 'BAR1',    label: '1BAR', name: 'Single BAR' },
+        BELL:    { id: 'BELL',    label: '🔔', name: 'Liberty Bell' },
+        CHERRY:  { id: 'CHERRY',  label: '🍒', name: 'Cherry' },
+        BLANK:   { id: 'BLANK',   label: '',   name: 'Blank' }
+      };
+
+      // Physical 24-stop mechanical reel strip (alternating symbols & blanks like a real stepper!)
+      const VISUAL_STRIP = [
+        'WILD', 'BLANK', 'BAR1', 'BLANK', 'CHERRY', 'BLANK',
+        'BAR2', 'BLANK', 'BELL', 'BLANK', 'SEVEN', 'BLANK',
+        'BAR1', 'BLANK', 'MUSTANG', 'BLANK', 'CHERRY', 'BLANK',
+        'BAR3', 'BLANK', 'BELL', 'BLANK', 'BAR2', 'BLANK'
+      ];
+
+      // Virtual weighted stops per reel (classic ~95.5% RTP feel with exciting hits!)
+      const REEL_WEIGHTS = [
+        // symbol, weight
+        ['WILD', 2],
+        ['SEVEN', 3],
+        ['MUSTANG', 4],
+        ['BAR3', 4],
+        ['BAR2', 6],
+        ['BAR1', 8],
+        ['BELL', 7],
+        ['CHERRY', 8],
+        ['BLANK', 22]
+      ];
+      const TOTAL_WEIGHT = REEL_WEIGHTS.reduce((a, b) => a + b[1], 0);
+
+      // Paytable rows (base 1-coin payout; 3rd coin on Jackpot gets bonus 2500!)
+      const PAYTABLE = [
+        { id: 'WILD3',    label: '🐃 🐃 🐃',         p1: 800, p2: 1600, p3: 2500 },
+        { id: 'SEVEN3',   label: '7  7  7',           p1: 120, p2: 240,  p3: 360  },
+        { id: 'MUSTANG3', label: '🐎 🐎 🐎',         p1: 80,  p2: 160,  p3: 240  },
+        { id: 'BAR3_3',   label: '3BAR 3BAR 3BAR',    p1: 50,  p2: 100,  p3: 150  },
+        { id: 'BAR2_3',   label: '2BAR 2BAR 2BAR',    p1: 30,  p2: 60,   p3: 90   },
+        { id: 'BELL3',    label: '🔔 🔔 🔔',         p1: 25,  p2: 50,   p3: 75   },
+        { id: 'BAR1_3',   label: '1BAR 1BAR 1BAR',    p1: 15,  p2: 30,   p3: 45   },
+        { id: 'CHERRY3',  label: '🍒 🍒 🍒',         p1: 12,  p2: 24,   p3: 36   },
+        { id: 'ANYBAR',   label: 'ANY 3 BARS',        p1: 5,   p2: 10,   p3: 15   },
+        { id: 'CHERRY2',  label: 'ANY 2 🍒',         p1: 4,   p2: 8,    p3: 12   },
+        { id: 'CHERRY1',  label: 'ANY 1 🍒',         p1: 2,   p2: 4,    p3: 6    },
+        { id: 'WILDANY',  label: '🐃 = 2× · 🐃🐃 = 4×', p1: '2×', p2: '4×', p3: 'WILD' }
+      ];
+
+      const STORAGE_KEY = 'ai_slop_stampede_slot_v1';
+
+      // ============================================================
+      // 2. STATE & WEB AUDIO MECHANICAL SOUND ENGINE
+      // ============================================================
+      const state = {
+        credits: 100,
+        bet: 3,
+        denom: 1,
+        paid: 0,
+        spinning: false,
+        autoPlay: false,
+        muted: false,
+        reelIndices: [0, 10, 14], // starting stops on VISUAL_STRIP
+        totalSpins: 0,
+        totalWagered: 0,
+        totalWon: 0,
+        bestHit: 0,
+        bulbPhase: 0,
+        winFlashTimer: null,
+        autoTimer: null
+      };
+
+      let audioCtx = null;
+      function getAudio() {
+        if (state.muted) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      }
+
+      function playTone(freq, dur, type = 'triangle', vol = 0.08, delay = 0) {
+        const ctx = getAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+
+      function sfxLeverPull() {
+        playTone(140, 0.09, 'sawtooth', 0.06, 0);
+        playTone(95, 0.12, 'triangle', 0.08, 0.06);
+      }
+
+      function sfxReelStop(reelNum) {
+        const freqs = [170, 195, 225];
+        playTone(freqs[reelNum], 0.08, 'square', 0.06, 0);
+        playTone(90, 0.09, 'triangle', 0.09, 0.02);
+      }
+
+      function sfxCoinTick(i) {
+        playTone(1320 + (i % 2) * 180, 0.07, 'sine', 0.07, 0);
+      }
+
+      function sfxBigWin() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+        notes.forEach((n, idx) => playTone(n, 0.16, 'triangle', 0.1, idx * 0.11));
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const s = JSON.parse(raw);
+          if (typeof s.credits === 'number') state.credits = s.credits;
+          if (typeof s.bet === 'number') state.bet = s.bet;
+          if (typeof s.denom === 'number') state.denom = s.denom;
+          if (typeof s.totalSpins === 'number') state.totalSpins = s.totalSpins;
+          if (typeof s.totalWagered === 'number') state.totalWagered = s.totalWagered;
+          if (typeof s.totalWon === 'number') state.totalWon = s.totalWon;
+          if (typeof s.bestHit === 'number') state.bestHit = s.bestHit;
+        } catch (_) {}
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            credits: state.credits,
+            bet: state.bet,
+            denom: state.denom,
+            totalSpins: state.totalSpins,
+            totalWagered: state.totalWagered,
+            totalWon: state.totalWon,
+            bestHit: state.bestHit
+          }));
+        } catch (_) {}
+      }
+
+      // ============================================================
+      // 3. REEL RENDERING & PAYOUT EVALUATION
+      // ============================================================
+      function renderSymbolHTML(symId) {
+        switch (symId) {
+          case 'WILD':
+            return `<div class="flex flex-col items-center leading-none">
+              <span class="text-3xl sm:text-4xl">🐃</span>
+              <span class="stampede-wild-badge">2× WILD</span>
+            </div>`;
+          case 'SEVEN':
+            return `<div class="symbol-seven">7</div>`;
+          case 'MUSTANG':
+            return `<div class="text-3xl sm:text-4xl leading-none">🐎</div>`;
+          case 'BAR3':
+            return `<div class="flex flex-col gap-0.5 items-center">
+              <div class="symbol-bar text-[9px]">BAR</div>
+              <div class="symbol-bar text-[9px]">BAR</div>
+              <div class="symbol-bar text-[9px]">BAR</div>
+            </div>`;
+          case 'BAR2':
+            return `<div class="flex flex-col gap-0.5 items-center">
+              <div class="symbol-bar text-[10px]">BAR</div>
+              <div class="symbol-bar text-[10px]">BAR</div>
+            </div>`;
+          case 'BAR1':
+            return `<div class="symbol-bar text-xs">BAR</div>`;
+          case 'BELL':
+            return `<div class="text-3xl sm:text-4xl leading-none">🔔</div>`;
+          case 'CHERRY':
+            return `<div class="text-3xl sm:text-4xl leading-none">🍒</div>`;
+          default:
+            return `<div class="w-4 h-0.5 rounded bg-slate-300/60"></div>`;
+        }
+      }
+
+      function buildReelDOM() {
+        // Repeat strip 4 times so smooth spin scrolling never runs out of cells
+        for (let r = 0; r < 3; r++) {
+          const el = document.getElementById(`reel${r}`);
+          el.innerHTML = '';
+          for (let rep = 0; rep < 4; rep++) {
+            for (const sym of VISUAL_STRIP) {
+              const cell = document.createElement('div');
+              cell.className = 'reel-cell';
+              cell.innerHTML = renderSymbolHTML(sym);
+              el.appendChild(cell);
+            }
+          }
+          setReelPositionInstant(r, state.reelIndices[r]);
+        }
+      }
+
+      function setReelPositionInstant(reelNum, stripIndex) {
+        const el = document.getElementById(`reel${reelNum}`);
+        // Center row is index + 1 -> offset so stripIndex sits in middle row (row 1 of 0,1,2)
+        const baseIdx = VISUAL_STRIP.length + stripIndex; // use 2nd repetition
+        const y = -(baseIdx - 1) * 72;
+        el.style.transition = 'none';
+        el.style.transform = `translateY(${y}px)`;
+      }
+
+      function pickWeightedSymbol() {
+        let roll = Math.random() * TOTAL_WEIGHT;
+        for (const [sym, w] of REEL_WEIGHTS) {
+          roll -= w;
+          if (roll <= 0) return sym;
+        }
+        return 'BLANK';
+      }
+
+      function pickStopIndexForSymbol(sym) {
+        const matches = [];
+        VISUAL_STRIP.forEach((s, idx) => {
+          if (s === sym) matches.push(idx);
+        });
+        return matches[Math.floor(Math.random() * matches.length)];
+      }
+
+      function isBar(sym) {
+        return sym === 'BAR1' || sym === 'BAR2' || sym === 'BAR3';
+      }
+
+      function evaluatePayline(syms, bet) {
+        const wilds = syms.filter(s => s === 'WILD').length;
+        const nonWilds = syms.filter(s => s !== 'WILD');
+
+        // 1. Three Stampede Wilds -> JACKPOT!
+        if (wilds === 3) {
+          const payout = bet === 3 ? 2500 : bet * 800;
+          return { payout, rowId: 'WILD3', name: '🐃🐃🐃 STAMPEDE JACKPOT!', big: true };
+        }
+
+        // Multiplier from 1 or 2 Wilds
+        const mult = wilds === 2 ? 4 : wilds === 1 ? 2 : 1;
+        const wildNote = wilds === 2 ? ' (4× WILD!)' : wilds === 1 ? ' (2× WILD!)' : '';
+
+        // Check 3-of-a-kind with wild substitution (blanks cannot match!)
+        if (!nonWilds.includes('BLANK')) {
+          const allSame = nonWilds.every(s => s === nonWilds[0]);
+          if (allSame) {
+            const sym = nonWilds[0];
+            const map = {
+              SEVEN:   { id: 'SEVEN3',   p1: 120, name: 'Triple Red 7s' },
+              MUSTANG: { id: 'MUSTANG3', p1: 80,  name: 'Triple Mustangs' },
+              BAR3:    { id: 'BAR3_3',   p1: 50,  name: 'Triple 3-BARs' },
+              BAR2:    { id: 'BAR2_3',   p1: 30,  name: 'Triple 2-BARs' },
+              BELL:    { id: 'BELL3',    p1: 25,  name: 'Triple Liberty Bells' },
+              BAR1:    { id: 'BAR1_3',   p1: 15,  name: 'Triple 1-BARs' },
+              CHERRY:  { id: 'CHERRY3',  p1: 12,  name: 'Triple Cherries' }
+            };
+            if (map[sym]) {
+              const payout = map[sym].p1 * bet * mult;
+              return { payout, rowId: map[sym].id, name: `${map[sym].name}${wildNote}`, big: payout >= 60 * bet };
+            }
+          }
+
+          // Any 3 BARs (with or without wilds)
+          if (nonWilds.every(isBar)) {
+            const payout = 5 * bet * mult;
+            return { payout, rowId: 'ANYBAR', name: `Any 3 BARs${wildNote}`, big: false };
+          }
+        }
+
+        // Cherries (any 2 or any 1, multiplied by any Wilds on the payline!)
+        const cherries = syms.filter(s => s === 'CHERRY').length;
+        if (cherries === 2) {
+          const payout = 4 * bet * mult;
+          return { payout, rowId: 'CHERRY2', name: `Double Cherries${wildNote}`, big: false };
+        }
+        if (cherries === 1) {
+          const payout = 2 * bet * mult;
+          return { payout, rowId: 'CHERRY1', name: `Cherry${wildNote}`, big: false };
+        }
+
+        return { payout: 0, rowId: null, name: '', big: false };
+      }
+
+      // ============================================================
+      // 4. SPIN ENGINE
+      // ============================================================
+      function triggerSpin() {
+        if (state.spinning) return;
+        if (state.credits < state.bet) {
+          if (state.credits > 0) {
+            state.bet = state.credits;
+          } else {
+            state.autoPlay = false;
+            document.getElementById('btnAuto').textContent = 'Auto: Off';
+            document.getElementById('winBanner').innerHTML = `<span class="text-rose-400">Out of credits!</span> Click <strong>+100 Credits</strong> above to keep playing.`;
+            renderUI();
+            return;
+          }
+        }
+
+        clearWinHighlight();
+        state.spinning = true;
+        state.credits -= state.bet;
+        state.paid = 0;
+        state.totalSpins++;
+        state.totalWagered += state.bet;
+        saveState();
+        renderUI();
+
+        // Animate lever pull
+        const lever = document.getElementById('leverArm');
+        lever.classList.add('pulled');
+        sfxLeverPull();
+        setTimeout(() => lever.classList.remove('pulled'), 320);
+
+        document.getElementById('winBanner').textContent = 'Reels spinning... Good luck!';
+
+        // Pick outcome on weighted virtual reels
+        const targetSyms = [pickWeightedSymbol(), pickWeightedSymbol(), pickWeightedSymbol()];
+        const targetIndices = targetSyms.map(pickStopIndexForSymbol);
+
+        // Suspense delay on reel 3 if reels 1 & 2 are both high-value matches or Wilds
+        const suspense = (targetSyms[0] !== 'BLANK' && (targetSyms[0] === targetSyms[1] || targetSyms[0] === 'WILD' || targetSyms[1] === 'WILD'));
+        const durations = [950, 1400, suspense ? 2150 : 1800];
+
+        for (let r = 0; r < 3; r++) {
+          const el = document.getElementById(`reel${r}`);
+          // Reset cleanly to top repetition at current index
+          const startY = -(state.reelIndices[r] - 1 + VISUAL_STRIP.length) * 72;
+          el.style.transition = 'none';
+          el.style.transform = `translateY(${startY}px)`;
+          el.offsetHeight; // force reflow
+
+          // Spin forward 2 full revolutions + target stop
+          const endIndex = VISUAL_STRIP.length * 3 + targetIndices[r];
+          const endY = -(endIndex - 1) * 72;
+          el.style.transition = `transform ${durations[r]}ms cubic-bezier(0.12, 0.85, 0.22, 1)`;
+          el.style.transform = `translateY(${endY}px)`;
+
+          setTimeout(() => {
+            sfxReelStop(r);
+            state.reelIndices[r] = targetIndices[r];
+            // Snap seamlessly back to middle repetition once stopped
+            setReelPositionInstant(r, targetIndices[r]);
+          }, durations[r]);
+        }
+
+        // Settle spin after final reel lands
+        setTimeout(() => {
+          const res = evaluatePayline(targetSyms, state.bet);
+          if (res.payout > 0) {
+            state.totalWon += res.payout;
+            if (res.payout > state.bestHit) state.bestHit = res.payout;
+            highlightWin(res.rowId);
+            document.getElementById('winBanner').innerHTML = `<span class="text-yellow-300 font-bold">★ ${res.name} — WON ${res.payout} CREDITS! ★</span>`;
+            if (res.big) sfxBigWin();
+            animateCountUp(res.payout, () => {
+              state.spinning = false;
+              saveState();
+              renderUI();
+              scheduleAutoIfOn();
+            });
+          } else {
+            document.getElementById('winBanner').textContent = 'No win — pull again!';
+            state.spinning = false;
+            saveState();
+            renderUI();
+            scheduleAutoIfOn();
+          }
+        }, durations[2] + 90);
+      }
+
+      function animateCountUp(amount, onDone) {
+        const steps = Math.min(amount, 28);
+        const stepSize = amount / steps;
+        let current = 0;
+        let tick = 0;
+        const startCredits = state.credits;
+
+        const timer = setInterval(() => {
+          tick++;
+          current = tick >= steps ? amount : Math.round(stepSize * tick);
+          state.paid = current;
+          state.credits = startCredits + current;
+          sfxCoinTick(tick);
+          renderLEDs();
+          if (tick >= steps) {
+            clearInterval(timer);
+            onDone();
+          }
+        }, 48);
+      }
+
+      function scheduleAutoIfOn() {
+        if (!state.autoPlay) return;
+        clearTimeout(state.autoTimer);
+        state.autoTimer = setTimeout(() => {
+          if (state.autoPlay && !state.spinning) triggerSpin();
+        }, 650);
+      }
+
+      // ============================================================
+      // 5. PAYTABLE, BULBS & UI RENDERING
+      // ============================================================
+      function buildBulbs() {
+        ['topBulbs', 'bottomBulbs'].forEach(id => {
+          const row = document.getElementById(id);
+          row.innerHTML = '';
+          for (let i = 0; i < 16; i++) {
+            const b = document.createElement('div');
+            b.className = 'bulb';
+            row.appendChild(b);
+          }
+        });
+        setInterval(() => {
+          state.bulbPhase = (state.bulbPhase + 1) % 4;
+          document.querySelectorAll('.bulb').forEach((b, idx) => {
+            const lit = state.paid > 0
+              ? (idx + state.bulbPhase) % 2 === 0
+              : (idx + state.bulbPhase) % 4 === 0;
+            b.classList.toggle('lit', lit);
+          });
+        }, 220);
+      }
+
+      function renderPaytable() {
+        const col1 = document.getElementById('paytableCol1');
+        const col2 = document.getElementById('paytableCol2');
+        col1.innerHTML = '';
+        col2.innerHTML = '';
+
+        PAYTABLE.forEach((row, idx) => {
+          const el = document.createElement('div');
+          el.id = `payrow-${row.id}`;
+          el.className = 'flex justify-between items-center px-1.5 py-0.5 rounded transition';
+          const c1 = state.bet === 1 ? 'text-yellow-300 font-bold' : 'text-slate-400';
+          const c2 = state.bet === 2 ? 'text-yellow-300 font-bold' : 'text-slate-400';
+          const c3 = state.bet === 3 ? 'text-yellow-300 font-bold' : 'text-amber-300/80';
+          el.innerHTML = `
+            <span class="text-amber-100 truncate">${row.label}</span>
+            <span class="flex gap-3 tabular-nums">
+              <span class="w-9 text-right ${c1}">${row.p1}</span>
+              <span class="w-9 text-right ${c2}">${row.p2}</span>
+              <span class="w-11 text-right ${c3}">${row.p3}</span>
+            </span>
+          `;
+          (idx < 6 ? col1 : col2).appendChild(el);
+        });
+      }
+
+      function highlightWin(rowId) {
+        document.getElementById('paylineBar').classList.add('win-flash');
+        if (rowId) {
+          const el = document.getElementById(`payrow-${rowId}`);
+          if (el) el.classList.add('pay-row-hit');
+        }
+      }
+
+      function clearWinHighlight() {
+        document.getElementById('paylineBar').classList.remove('win-flash');
+        document.querySelectorAll('.pay-row-hit').forEach(el => el.classList.remove('pay-row-hit'));
+      }
+
+      function renderLEDs() {
+        document.getElementById('ledCredits').textContent = state.credits;
+        document.getElementById('ledBet').textContent = state.bet;
+        document.getElementById('ledPaid').textContent = state.paid;
+        document.getElementById('statCash').textContent = `$${(state.credits * state.denom).toFixed(2)}`;
+      }
+
+      function renderUI() {
+        renderLEDs();
+        renderPaytable();
+
+        document.getElementById('statSpins').textContent = state.totalSpins;
+        document.getElementById('statBestHit').textContent = `${state.bestHit} cr`;
+        const rtp = state.totalWagered > 0
+          ? `${((state.totalWon / state.totalWagered) * 100).toFixed(1)}%`
+          : '—';
+        document.getElementById('statRtp').textContent = rtp;
+
+        document.getElementById('btnBetOne').disabled = state.spinning;
+        document.getElementById('btnMaxBet').disabled = state.spinning;
+        document.getElementById('btnSpin').disabled = state.spinning;
+      }
+
+      // ============================================================
+      // 6. EVENT LISTENERS & INIT
+      // ============================================================
+      document.getElementById('btnSpin').addEventListener('click', triggerSpin);
+      document.getElementById('leverArm').addEventListener('click', triggerSpin);
+
+      document.getElementById('btnBetOne').addEventListener('click', () => {
+        if (state.spinning) return;
+        state.bet = (state.bet % 3) + 1;
+        playTone(440 + state.bet * 80, 0.05, 'sine', 0.05);
+        saveState();
+        renderUI();
+      });
+
+      document.getElementById('btnMaxBet').addEventListener('click', () => {
+        if (state.spinning) return;
+        state.bet = 3;
+        saveState();
+        renderUI();
+        triggerSpin();
+      });
+
+      document.getElementById('btnAuto').addEventListener('click', () => {
+        state.autoPlay = !state.autoPlay;
+        const btn = document.getElementById('btnAuto');
+        btn.textContent = state.autoPlay ? 'Auto: On' : 'Auto: Off';
+        btn.classList.toggle('bg-amber-700', state.autoPlay);
+        btn.classList.toggle('bg-slate-700', !state.autoPlay);
+        if (state.autoPlay && !state.spinning) triggerSpin();
+        if (!state.autoPlay) clearTimeout(state.autoTimer);
+      });
+
+      document.getElementById('denomSelect').addEventListener('change', (e) => {
+        state.denom = parseFloat(e.target.value);
+        saveState();
+        renderUI();
+      });
+
+      document.getElementById('muteBtn').addEventListener('click', () => {
+        state.muted = !state.muted;
+        document.getElementById('muteBtn').textContent = state.muted ? '🔇 Muted' : '🔊 Sound On';
+      });
+
+      document.getElementById('reloadCreditsBtn').addEventListener('click', () => {
+        state.credits += 100;
+        playTone(880, 0.08, 'sine', 0.07);
+        saveState();
+        renderUI();
+      });
+
+      document.getElementById('toggleMathBtn').addEventListener('click', () => {
+        document.getElementById('mathPanel').classList.toggle('hidden');
+      });
+      document.getElementById('closeMathBtn').addEventListener('click', () => {
+        document.getElementById('mathPanel').classList.add('hidden');
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+        if (e.code === 'Space' || e.key === 'Enter') {
+          e.preventDefault();
+          triggerSpin();
+        }
+      });
+
+      loadState();
+      document.getElementById('denomSelect').value = String(state.denom);
+      buildBulbs();
+      buildReelDOM();
+      renderUI();
+    })();
+  </script>
+</body>
+</html>

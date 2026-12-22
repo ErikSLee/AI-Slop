@@ -1,5 +1,13 @@
 [
   {
+    "id": "stampede-slot",
+    "name": "Stampede Classic Slot",
+    "description": "Vintage 3-reel mechanical stepper slot emulator with pull lever, weighted reels, 2×/4× Stampede Wilds, illuminated glass paytable, and mechanical sound effects.",
+    "path": "./apps/stampede-slot/",
+    "icon": "🎰",
+    "tags": ["games", "casino"]
+  },
+  {
     "id": "euchre-trainer",
     "name": "Euchre Trainer",
     "description": "Learn Midwest Euchre with a full 4-player table, Right/Left Bower badges, 2-round bidding, Stick the Dealer, Going Alone, and live coaching.",
