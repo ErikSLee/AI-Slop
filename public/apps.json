@@ -1,5 +1,13 @@
 [
   {
+    "id": "euchre-trainer",
+    "name": "Euchre Trainer",
+    "description": "Learn Midwest Euchre with a full 4-player table, Right/Left Bower badges, 2-round bidding, Stick the Dealer, Going Alone, and live coaching.",
+    "path": "./apps/euchre-trainer/",
+    "icon": "♣️",
+    "tags": ["games", "trainer"]
+  },
+  {
     "id": "blackjack-trainer",
     "name": "Casino Blackjack Trainer",
     "description": "Learn casino Blackjack and Basic Strategy with a 6-deck shoe, live coaching, plain-English explanations, practice drills, and an interactive strategy chart.",

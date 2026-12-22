@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Euchre Trainer — AI-Slop</title>
+  <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const darkTokens = {
+        '--background': '#0b1120',
+        '--content': '#1e293b',
+        '--card': '#111827',
+        '--border': '#293548',
+        '--card-border': '#1f2937',
+        '--foreground': '#f1f5f9',
+        '--muted-foreground': '#94a3b8',
+        '--primary': '#2563eb',
+        '--primary-foreground': '#ffffff',
+        '--secondary': '#1e293b',
+        '--secondary-foreground': '#cbd5e1',
+        '--success': '#22c55e',
+        '--warning': '#f59e0b',
+        '--error': '#f87171'
+      };
+      for (const [k, v] of Object.entries(darkTokens)) root.style.setProperty(k, v);
+      root.style.colorScheme = 'dark';
+    })();
+  </script>
+  <style>
+    .euchre-felt {
+      background:
+        radial-gradient(ellipse at 50% 45%, rgba(22, 101, 52, 0.94) 0%, rgba(15, 70, 38, 0.97) 65%, rgba(10, 48, 26, 1) 100%);
+      box-shadow: inset 0 2px 24px rgba(0, 0, 0, 0.55);
+    }
+    .playing-card {
+      width: 64px;
+      height: 92px;
+      border-radius: 9px;
+      position: relative;
+      flex-shrink: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, opacity 0.16s ease;
+    }
+    @media (min-width: 640px) {
+      .playing-card {
+        width: 78px;
+        height: 112px;
+        border-radius: 10px;
+      }
+    }
+    .playing-card.sm-card {
+      width: 56px;
+      height: 80px;
+      border-radius: 8px;
+    }
+    @media (min-width: 640px) {
+      .playing-card.sm-card {
+        width: 66px;
+        height: 94px;
+      }
+    }
+    .card-face {
+      background: linear-gradient(165deg, #ffffff 0%, #fcfbf7 65%, #f3f0e6 100%);
+      color: #141820;
+      box-shadow: 0 5px 12px rgba(0, 0, 0, 0.38), inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+    }
+    .card-red { color: #c81e1e; }
+    .card-clickable { cursor: pointer; }
+    .card-clickable:hover {
+      transform: translateY(-10px);
+      box-shadow: 0 14px 24px -6px rgba(0, 0, 0, 0.55), 0 0 0 2.5px #60a5fa;
+      z-index: 10;
+    }
+    .card-disabled {
+      opacity: 0.42;
+      filter: grayscale(0.25);
+      cursor: not-allowed;
+    }
+    .card-hint {
+      transform: translateY(-12px);
+      box-shadow: 0 16px 26px -6px rgba(0, 0, 0, 0.6), 0 0 0 3px #22c55e !important;
+      z-index: 12;
+    }
+    .card-trump-glow {
+      box-shadow: 0 5px 12px rgba(0, 0, 0, 0.38), inset 0 0 0 2px #facc15;
+    }
+    .card-back-mini {
+      width: 22px;
+      height: 32px;
+      border-radius: 4px;
+      background: #b91c1c;
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+    }
+    .bower-tag {
+      position: absolute;
+      bottom: 4px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      padding: 1px 4px;
+      border-radius: 4px;
+      white-space: nowrap;
+      line-height: 1.2;
+    }
+    .rb-tag { background: #eab308; color: #111827; }
+    .lb-tag { background: #38bdf8; color: #0f172a; }
+    .hint-btn-pulse {
+      box-shadow: 0 0 0 3px #22c55e, 0 0 18px rgba(34, 197, 94, 0.5) !important;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.92) translateY(-6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .anim-pop { animation: popIn 0.18s ease-out both; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="max-w-5xl mx-auto p-3 sm:p-5 space-y-4">
+
+    <!-- Header & Controls -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 class="text-base sm:text-lg font-semibold tracking-tight flex items-center gap-2 flex-wrap">
+            <span>♣️ Euchre Trainer</span>
+            <span id="ruleBadge" class="text-xs font-mono px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">24-Card · Stick the Dealer · To 10</span>
+          </h1>
+          <p class="text-xs text-[var(--muted-foreground)]">Master Right/Left Bowers, 2-round bidding, discarding &amp; Midwest trick play with live coaching</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="../../" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">
+            ← AI-Slop
+          </a>
+          <button id="toggleGuideBtn" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:opacity-90 transition">
+            How to Play
+          </button>
+          <button id="toggleBowerRefBtn" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:opacity-90 transition">
+            Bower Cheat Sheet
+          </button>
+          <button id="newGameBtn" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:opacity-90 transition">
+            New Match
+          </button>
+        </div>
+      </div>
+
+      <!-- Controls Row -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-[var(--card-border)]">
+        <label class="flex flex-col gap-1 text-xs text-[var(--muted-foreground)]">
+          Coach Mode
+          <select id="coachMode" class="text-xs sm:text-sm rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] px-2.5 py-1.5 focus:outline-none">
+            <option value="warn">Coach: Warn before mistake</option>
+            <option value="after">Flow: Show feedback after move</option>
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-1 text-xs text-[var(--muted-foreground)]">
+          Practice Focus
+          <select id="drillMode" class="text-xs sm:text-sm rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] px-2.5 py-1.5 focus:outline-none">
+            <option value="full">Full Match (First to 10)</option>
+            <option value="bowers">Bower-Heavy Hands (Learn RB/LB)</option>
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-1 text-xs text-[var(--muted-foreground)]">
+          Table Convention
+          <select id="stickRule" class="text-xs sm:text-sm rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] px-2.5 py-1.5 focus:outline-none">
+            <option value="true">Stick the Dealer (Standard Midwest)</option>
+            <option value="false">Canadian / Redeal if all pass</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <!-- Scoreboard & Stats -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2.5">
+        <div class="text-xs text-[var(--muted-foreground)]">Us (You &amp; North)</div>
+        <div class="flex items-baseline gap-2">
+          <span id="scoreUs" class="text-xl font-bold font-mono tabular-nums text-emerald-400">0</span>
+          <span id="tricksUs" class="text-xs font-mono text-[var(--muted-foreground)]">0 tricks</span>
+        </div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2.5">
+        <div class="text-xs text-[var(--muted-foreground)]">Them (West &amp; East)</div>
+        <div class="flex items-baseline gap-2">
+          <span id="scoreThem" class="text-xl font-bold font-mono tabular-nums text-rose-400">0</span>
+          <span id="tricksThem" class="text-xs font-mono text-[var(--muted-foreground)]">0 tricks</span>
+        </div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2.5">
+        <div class="text-xs text-[var(--muted-foreground)]">Trump &amp; Makers</div>
+        <div class="flex items-baseline gap-1.5">
+          <span id="trumpDisplay" class="text-lg font-bold font-mono">—</span>
+          <span id="makersDisplay" class="text-xs text-[var(--muted-foreground)] truncate">Bidding</span>
+        </div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2.5">
+        <div class="text-xs text-[var(--muted-foreground)]">Coach Accuracy</div>
+        <div class="flex items-baseline gap-1.5">
+          <span id="statAccuracy" class="text-lg font-bold font-mono tabular-nums">—</span>
+          <span id="statMoves" class="text-xs text-[var(--muted-foreground)] font-mono">0 moves</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Collapsible Bower Cheat Sheet -->
+    <div id="bowerRefPanel" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 sm:p-4 space-y-2.5 text-xs">
+      <div class="flex items-center justify-between">
+        <h2 class="font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Trump &amp; Bower Hierarchy Cheat Sheet</h2>
+        <button id="closeBowerRefBtn" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Close ✕</button>
+      </div>
+      <p class="text-[var(--secondary-foreground)]">
+        In Euchre, the two highest cards are the <strong>Right Bower</strong> (Jack of trump) and the <strong>Left Bower</strong> (Jack of the <em>same color</em>). The Left Bower <strong>changes suit to become Trump</strong> for the whole hand!
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono">
+        <div class="bg-[var(--content)]/60 rounded-lg p-2.5 space-y-1">
+          <div class="font-semibold text-white">♠ Spades Trump:</div>
+          <div><span class="px-1 rounded rb-tag">RB</span> J♠ &gt; <span class="px-1 rounded lb-tag">LB</span> J♣ &gt; A♠ &gt; K♠ &gt; Q♠ &gt; 10♠ &gt; 9♠</div>
+        </div>
+        <div class="bg-[var(--content)]/60 rounded-lg p-2.5 space-y-1">
+          <div class="font-semibold text-white">♣ Clubs Trump:</div>
+          <div><span class="px-1 rounded rb-tag">RB</span> J♣ &gt; <span class="px-1 rounded lb-tag">LB</span> J♠ &gt; A♣ &gt; K♣ &gt; Q♣ &gt; 10♣ &gt; 9♣</div>
+        </div>
+        <div class="bg-[var(--content)]/60 rounded-lg p-2.5 space-y-1">
+          <div class="font-semibold text-rose-300">♥ Hearts Trump:</div>
+          <div><span class="px-1 rounded rb-tag">RB</span> J♥ &gt; <span class="px-1 rounded lb-tag">LB</span> J♦ &gt; A♥ &gt; K♥ &gt; Q♥ &gt; 10♥ &gt; 9♥</div>
+        </div>
+        <div class="bg-[var(--content)]/60 rounded-lg p-2.5 space-y-1">
+          <div class="font-semibold text-rose-300">♦ Diamonds Trump:</div>
+          <div><span class="px-1 rounded rb-tag">RB</span> J♦ &gt; <span class="px-1 rounded lb-tag">LB</span> J♥ &gt; A♦ &gt; K♦ &gt; Q♦ &gt; 10♦ &gt; 9♦</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Collapsible How to Play Guide -->
+    <div id="guidePanel" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 text-xs sm:text-sm">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">How to Play Euchre</h2>
+        <button id="closeGuideBtn" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Close ✕</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[var(--secondary-foreground)] leading-relaxed">
+        <div class="bg-[var(--content)]/60 rounded-lg p-3 space-y-1.5">
+          <h3 class="font-semibold text-[var(--foreground)]">1. Setup &amp; The 24-Card Deck</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">4 players in 2 teams (You &amp; North vs West &amp; East). Only <strong>9, 10, J, Q, K, A</strong> of each suit are used. Each player gets 5 cards, and 1 card is flipped face-up to propose trump. First team to <strong>10 points</strong> wins.</p>
+        </div>
+        <div class="bg-[var(--content)]/60 rounded-lg p-3 space-y-1.5">
+          <h3 class="font-semibold text-[var(--foreground)]">2. Two Rounds of Bidding</h3>
+          <ul class="list-disc pl-4 space-y-0.5 text-xs text-[var(--muted-foreground)]">
+            <li><strong>Round 1:</strong> Order the upcard to the dealer (dealer picks it up &amp; discards 1 card) or Pass.</li>
+            <li><strong>Round 2:</strong> If everyone passes, the upcard turns down and you may name any of the other 3 suits.</li>
+            <li><strong>Stick the Dealer:</strong> If everyone passes again, the dealer must pick a suit.</li>
+            <li><strong>Going Alone:</strong> With a monster hand, play 1-vs-2 (partner sits out) for <strong>4 points</strong> on a 5-trick sweep!</li>
+          </ul>
+        </div>
+        <div class="bg-[var(--content)]/60 rounded-lg p-3 space-y-1.5">
+          <h3 class="font-semibold text-[var(--foreground)]">3. Scoring</h3>
+          <ul class="list-disc pl-4 space-y-0.5 text-xs text-[var(--muted-foreground)]">
+            <li><strong>3 or 4 tricks (Makers):</strong> +1 point</li>
+            <li><strong>All 5 tricks (March):</strong> +2 points (+4 if Going Alone!)</li>
+            <li><strong>Defenders win 3+ tricks (Euchred!):</strong> +2 points to Defenders!</li>
+          </ul>
+        </div>
+        <div class="bg-[var(--content)]/60 rounded-lg p-3 space-y-1.5">
+          <h3 class="font-semibold text-[var(--foreground)]">4. Golden Midwest Strategy Rules</h3>
+          <ul class="list-disc pl-4 space-y-0.5 text-xs text-[var(--muted-foreground)]">
+            <li><strong>Lead trump</strong> when your team calls it to pull out opponents' trump.</li>
+            <li><strong>Never trump your partner's winning Ace</strong> — sluff a low off-suit card instead to create a void!</li>
+            <li><strong>Short-suit yourself on the discard:</strong> When dealer picks up, toss a singleton low off-suit card so you can trump that suit later.</li>
+            <li><strong>Call "Next":</strong> In 1st seat Round 2, calling the same color as the turned-down card is a classic winning play.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Euchre Table -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-5 space-y-4">
+      <!-- Status Banner & Live Trump Order -->
+      <div class="flex flex-wrap items-center justify-between gap-2 min-h-[28px]">
+        <div id="tableBanner" class="text-sm sm:text-base font-semibold tracking-tight">
+          Click <span class="text-[var(--primary)]">Deal Hand</span> to start
+        </div>
+        <div id="trumpOrderPill" class="hidden text-xs font-mono px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--secondary-foreground)]"></div>
+      </div>
+
+      <!-- Felt Surface -->
+      <div class="euchre-felt rounded-xl border border-emerald-900/80 p-3 sm:p-5 flex flex-col justify-between gap-4 min-h-[370px] sm:min-h-[410px]">
+        <!-- NORTH (Partner) -->
+        <div class="flex flex-col items-center gap-1.5">
+          <div class="flex items-center gap-2 text-xs">
+            <span class="font-semibold text-emerald-100">Partner (North)</span>
+            <span id="badge-2" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-yellow-400 text-slate-950">DEALER</span>
+            <span id="status-2" class="text-[11px] font-mono text-emerald-200/80"></span>
+          </div>
+          <div id="hand-2" class="flex items-center justify-center gap-1"></div>
+        </div>
+
+        <!-- MIDDLE ROW: WEST | CENTER TRICK / UPCARD | EAST -->
+        <div class="grid grid-cols-[auto_1fr_auto] items-center gap-2 sm:gap-4">
+          <!-- WEST -->
+          <div class="flex flex-col items-center gap-1.5 min-w-[68px] sm:min-w-[84px]">
+            <span class="text-xs font-semibold text-emerald-100">West</span>
+            <span id="badge-1" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-yellow-400 text-slate-950">DEALER</span>
+            <div id="hand-1" class="flex flex-col items-center gap-0.5"></div>
+            <span id="status-1" class="text-[11px] font-mono text-emerald-200/80 text-center"></span>
+          </div>
+
+          <!-- CENTER TRICK / BIDDING POT -->
+          <div id="centerArea" class="flex flex-col items-center justify-center min-h-[150px] sm:min-h-[175px] rounded-xl bg-black/20 border border-emerald-300/15 p-2.5">
+            <!-- Dynamically shows either Upcard during bidding or the 4-seat trick compass -->
+          </div>
+
+          <!-- EAST -->
+          <div class="flex flex-col items-center gap-1.5 min-w-[68px] sm:min-w-[84px]">
+            <span class="text-xs font-semibold text-emerald-100">East</span>
+            <span id="badge-3" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-yellow-400 text-slate-950">DEALER</span>
+            <div id="hand-3" class="flex flex-col items-center gap-0.5"></div>
+            <span id="status-3" class="text-[11px] font-mono text-emerald-200/80 text-center"></span>
+          </div>
+        </div>
+
+        <!-- SOUTH (You) -->
+        <div class="flex flex-col items-center gap-2">
+          <div id="playerHand" class="flex items-center justify-center gap-1.5 sm:gap-2.5 flex-wrap min-h-[96px] sm:min-h-[116px]"></div>
+          <div class="flex items-center gap-2 text-xs">
+            <span class="font-semibold text-emerald-100">You (South)</span>
+            <span id="badge-0" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-yellow-400 text-slate-950">DEALER</span>
+            <span id="status-0" class="text-[11px] font-mono text-emerald-200/80"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Context-Sensitive Action Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div id="contextActions" class="flex flex-wrap items-center gap-2"></div>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="btnHint" disabled class="text-xs sm:text-sm px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] disabled:opacity-35 hover:opacity-90 transition font-medium">
+            Hint (?)
+          </button>
+          <button id="btnNext" class="text-sm sm:text-base px-5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-95 transition min-w-[128px]">
+            Deal Hand
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Coach Feedback Panel -->
+    <div id="feedbackPanel" class="hidden bg-[var(--card)] border rounded-xl p-3.5 sm:p-4 space-y-2.5">
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div class="space-y-1 flex-1 min-w-[220px]">
+          <div id="feedbackHeader" class="text-sm font-semibold flex items-center gap-2"></div>
+          <div id="feedbackBody" class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed"></div>
+        </div>
+        <div id="warnActions" class="hidden flex items-center gap-2">
+          <button id="btnUseOptimal" class="text-xs px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-95 transition">
+            Use Optimal Play
+          </button>
+          <button id="btnPlayAnyway" class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:opacity-90 transition">
+            Play Anyway
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hand / Coaching Log -->
+    <div id="logPanel" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 sm:p-4 space-y-2">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Coaching Notes</h2>
+        <button id="clearLogBtn" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Clear</button>
+      </div>
+      <div id="logList" class="space-y-1.5 text-xs max-h-44 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // 1. CONSTANTS & EUCHRE CARD ENGINE
+      // ============================================================
+      const SUITS = ['♠', '♥', '♣', '♦'];
+      const SUIT_NAMES = { '♠': 'Spades', '♥': 'Hearts', '♣': 'Clubs', '♦': 'Diamonds' };
+      const SAME_COLOR_SUIT = { '♠': '♣', '♣': '♠', '♥': '♦', '♦': '♥' };
+      const RANKS = ['9', '10', 'J', 'Q', 'K', 'A'];
+      const OFF_RANK_POWER = { '9': 1, '10': 2, 'J': 3, 'Q': 4, 'K': 5, 'A': 6 };
+      const SEAT_NAMES = ['You', 'West', 'Partner', 'East'];
+      const STORAGE_KEY = 'ai_slop_euchre_trainer_v1';
+
+      function isRedSuit(suit) {
+        return suit === '♥' || suit === '♦';
+      }
+
+      function isRightBower(card, trump) {
+        return trump && card.rank === 'J' && card.suit === trump;
+      }
+
+      function isLeftBower(card, trump) {
+        return trump && card.rank === 'J' && card.suit === SAME_COLOR_SUIT[trump];
+      }
+
+      function effectiveSuit(card, trump) {
+        if (isLeftBower(card, trump)) return trump;
+        return card.suit;
+      }
+
+      function cardPower(card, trump, ledSuit) {
+        if (isRightBower(card, trump)) return 100;
+        if (isLeftBower(card, trump)) return 99;
+        const eff = effectiveSuit(card, trump);
+        if (eff === trump) {
+          return 50 + OFF_RANK_POWER[card.rank];
+        }
+        if (eff === ledSuit) {
+          return 10 + OFF_RANK_POWER[card.rank];
+        }
+        return 0;
+      }
+
+      function formatCard(card) {
+        return `${card.rank}${card.suit}`;
+      }
+
+      function teamOf(seat) {
+        return seat % 2 === 0 ? 0 : 1; // 0 = Us (0,2), 1 = Them (1,3)
+      }
+
+      function sortHand(cards, trump) {
+        const suitOrder = trump
+          ? [trump, ...SUITS.filter(s => s !== trump)]
+          : ['♠', '♥', '♣', '♦'];
+        return [...cards].sort((a, b) => {
+          const sa = effectiveSuit(a, trump);
+          const sb = effectiveSuit(b, trump);
+          const si = suitOrder.indexOf(sa) - suitOrder.indexOf(sb);
+          if (si !== 0) return si;
+          return cardPower(b, trump, sa) - cardPower(a, trump, sb);
+        });
+      }
+
+      function legalCards(hand, trump, ledSuit) {
+        if (!ledSuit) return hand;
+        const matching = hand.filter(c => effectiveSuit(c, trump) === ledSuit);
+        return matching.length > 0 ? matching : hand;
+      }
+
+      // ============================================================
+      // 2. GAME STATE
+      // ============================================================
+      const state = {
+        coachMode: 'warn',
+        drillMode: 'full',
+        stickTheDealer: true,
+        score: [0, 0], // [Us, Them]
+        dealer: 3, // rotates +1 on first deal -> starts with You(0) or West(1)
+        phase: 'idle', // 'idle' | 'bid1' | 'bid2' | 'discard' | 'play' | 'trickPause' | 'handDone' | 'matchDone'
+        hands: [[], [], [], []],
+        upcard: null,
+        turnedDownSuit: null,
+        kitty: [],
+        trump: null,
+        makerSeat: null,
+        goingAlone: false,
+        sitOutSeat: null,
+        turnSeat: 0,
+        bidPasses: 0,
+        tricksWon: [0, 0],
+        currentTrick: [], // [{ seat, card }]
+        trickWinner: null,
+        trickCount: 0,
+        seatStatus: ['', '', '', ''],
+        hintCardId: null,
+        hintActionKey: null,
+        pendingWarn: null, // { onOptimal, onAnyway }
+        stats: {
+          correct: 0,
+          total: 0
+        },
+        logs: [],
+        aiTimer: null
+      };
+
+      function loadPrefs() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const s = JSON.parse(raw);
+          if (s.coachMode) state.coachMode = s.coachMode;
+          if (s.drillMode) state.drillMode = s.drillMode;
+          if (typeof s.stickTheDealer === 'boolean') state.stickTheDealer = s.stickTheDealer;
+          if (s.stats) Object.assign(state.stats, s.stats);
+        } catch (_) {}
+      }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            coachMode: state.coachMode,
+            drillMode: state.drillMode,
+            stickTheDealer: state.stickTheDealer,
+            stats: state.stats
+          }));
+        } catch (_) {}
+      }
+
+      function clearAiTimer() {
+        if (state.aiTimer) {
+          clearTimeout(state.aiTimer);
+          state.aiTimer = null;
+        }
+      }
+
+      // ============================================================
+      // 3. HAND EVALUATION & EUCHRE STRATEGY COACH
+      // ============================================================
+      function evaluateSuitStrength(cards, suit, isDealerReceivingUpcard = false, upcard = null) {
+        let hand = [...cards];
+        if (isDealerReceivingUpcard && upcard) {
+          // Simulate picking up upcard and dropping weakest off-suit card
+          hand.push(upcard);
+          const bestDrop = chooseBestDiscard(hand, suit);
+          hand = hand.filter(c => c.id !== bestDrop.card.id);
+        }
+
+        let points = 0;
+        let trumpCount = 0;
+        let hasRB = false, hasLB = false, hasTrumpA = false;
+        let offAces = 0;
+        const offSuitCounts = {};
+
+        for (const c of hand) {
+          const eff = effectiveSuit(c, suit);
+          if (eff === suit) {
+            trumpCount++;
+            if (isRightBower(c, suit)) { points += 3.5; hasRB = true; }
+            else if (isLeftBower(c, suit)) { points += 2.75; hasLB = true; }
+            else if (c.rank === 'A') { points += 2.0; hasTrumpA = true; }
+            else if (c.rank === 'K') { points += 1.4; }
+            else if (c.rank === 'Q') { points += 1.1; }
+            else if (c.rank === '10') { points += 0.85; }
+            else { points += 0.7; }
+          } else {
+            offSuitCounts[eff] = (offSuitCounts[eff] || 0) + 1;
+            if (c.rank === 'A') {
+              offAces++;
+              points += 1.35;
+            } else if (c.rank === 'K') {
+              points += 0.35;
+            }
+          }
+        }
+
+        const distinctSuits = Object.keys(offSuitCounts).length + (trumpCount > 0 ? 1 : 0);
+        if (distinctSuits <= 2 && trumpCount >= 2) points += 1.0; // Two-suited bonus!
+        else if (distinctSuits === 3 && trumpCount >= 2) points += 0.35;
+
+        const goAlone = (hasRB && hasLB && trumpCount >= 3 && (hasTrumpA || offAces >= 1))
+          || (hasRB && trumpCount >= 4 && offAces >= 1)
+          || (hasRB && hasLB && hasTrumpA && trumpCount >= 4);
+
+        return { points, trumpCount, hasRB, hasLB, hasTrumpA, offAces, distinctSuits, goAlone };
+      }
+
+      function recommendBid1(seat) {
+        const hand = state.hands[seat];
+        const suit = state.upcard.suit;
+        const isDealer = seat === state.dealer;
+        const dealerIsPartner = teamOf(seat) === teamOf(state.dealer) && !isDealer;
+        const dealerIsOpponent = teamOf(seat) !== teamOf(state.dealer);
+
+        const ev = evaluateSuitStrength(hand, suit, isDealer, state.upcard);
+        const upPower = isRightBower(state.upcard, suit) ? 3.5 : (state.upcard.rank === 'A' ? 2.0 : 1.0);
+
+        // Threshold depends on who gets the upcard!
+        let threshold = 5.4;
+        if (isDealer) threshold = 5.1;
+        else if (dealerIsPartner) threshold = 4.6 - (upPower >= 3 ? 0.9 : 0.3); // Partner gets the upcard!
+        else if (dealerIsOpponent) threshold = 6.0 + (upPower >= 3 ? 1.1 : upPower >= 2 ? 0.5 : 0); // Don't hand opponent a free Bower!
+
+        const shouldOrder = ev.points >= threshold && (ev.trumpCount >= 2 || (dealerIsPartner && ev.trumpCount >= 1 && (ev.hasRB || ev.hasLB || upPower >= 3)));
+        const alone = shouldOrder && ev.goAlone && !dealerIsPartner;
+
+        let action = 'pass';
+        if (shouldOrder) action = alone ? 'alone' : 'order';
+
+        let reason = '';
+        if (action === 'alone') {
+          reason = `Monster ${SUIT_NAMES[suit]} hand (${ev.trumpCount} trump${ev.hasRB ? ', Right Bower' : ''}${ev.hasLB ? ', Left Bower' : ''}${ev.offAces ? `, ${ev.offAces} off-Ace` : ''}) — Going Alone gives you a great shot at 4 points!`;
+        } else if (action === 'order') {
+          if (isDealer) {
+            reason = `Pick up the ${formatCard(state.upcard)}! After discarding to short-suit yourself, you hold ${ev.trumpCount} trump${ev.offAces ? ` + ${ev.offAces} off-suit Ace` : ''} — plenty strong to make 3+ tricks.`;
+          } else if (dealerIsPartner) {
+            reason = `Order it up to your partner! You have ${ev.trumpCount} ${SUIT_NAMES[suit]} plus your partner gets a guaranteed trump (${formatCard(state.upcard)}) and a discard.`;
+          } else {
+            reason = `Order up ${SUIT_NAMES[suit]} even though an opponent gets the ${formatCard(state.upcard)} — your ${ev.trumpCount} strong trump${ev.offAces ? ` and ${ev.offAces} off-Ace` : ''} are strong enough to control the hand.`;
+          }
+        } else {
+          if (dealerIsOpponent && upPower >= 3) {
+            reason = `Pass! Ordering up a Jack (${formatCard(state.upcard)}) hands the opposing dealer the Right Bower for free — only order that up with a monster hand.`;
+          } else {
+            reason = `Pass on ${SUIT_NAMES[suit]}. With only ${ev.trumpCount} trump and limited side winners, calling here risks getting Euchred (-2 points).`;
+          }
+        }
+
+        return { action, reason, ev };
+      }
+
+      function recommendBid2(seat) {
+        const hand = state.hands[seat];
+        const isDealer = seat === state.dealer;
+        const isFirstSeat = seat === (state.dealer + 1) % 4;
+        const mustCall = isDealer && state.stickTheDealer;
+        const nextSuit = SAME_COLOR_SUIT[state.turnedDownSuit];
+        const candidates = SUITS.filter(s => s !== state.turnedDownSuit);
+
+        let best = null;
+        for (const s of candidates) {
+          const ev = evaluateSuitStrength(hand, s, false, null);
+          let score = ev.points;
+          // Classic Midwest "Call Next" bonus in 1st seat!
+          if (isFirstSeat && s === nextSuit && ev.trumpCount >= 2) score += 0.65;
+          if (!best || score > best.score) {
+            best = { suit: s, ev, score };
+          }
+        }
+
+        const threshold = isFirstSeat ? 5.1 : 5.4;
+        if (mustCall || (best.score >= threshold && best.ev.trumpCount >= 2)) {
+          const alone = best.ev.goAlone;
+          const action = alone ? `alone:${best.suit}` : `call:${best.suit}`;
+          let reason = '';
+          if (mustCall && best.score < threshold) {
+            reason = `Stick the Dealer! Everyone passed, so you must call a suit — ${SUIT_NAMES[best.suit]} is your strongest option (${best.ev.trumpCount} trump).`;
+          } else if (alone) {
+            reason = `Call ${SUIT_NAMES[best.suit]} Alone! You hold ${best.ev.trumpCount} top trump${best.ev.offAces ? ` + ${best.ev.offAces} off-Ace` : ''} for a 4-point March opportunity.`;
+          } else if (isFirstSeat && best.suit === nextSuit) {
+            reason = `Call "Next" (${SUIT_NAMES[best.suit]}) from 1st seat! Since the dealer turned down ${SUIT_NAMES[state.turnedDownSuit]}, the same-color suit is often weaker for opponents and you get the opening lead.`;
+          } else {
+            reason = `Call ${SUIT_NAMES[best.suit]} — you have ${best.ev.trumpCount} trump${best.ev.offAces ? ` and ${best.ev.offAces} off-suit Ace` : ''}, strong enough to win 3+ tricks.`;
+          }
+          return { action, suit: best.suit, alone, reason };
+        }
+
+        return {
+          action: 'pass',
+          suit: null,
+          alone: false,
+          reason: `Pass in Round 2. Your best remaining suit (${SUIT_NAMES[best.suit]}) only has ${best.ev.trumpCount} trump — not enough to risk a Euchre.`
+        };
+      }
+
+      function chooseBestDiscard(sixCards, trump) {
+        // Never discard trump unless all 6 cards are trump
+        const nonTrump = sixCards.filter(c => effectiveSuit(c, trump) !== trump);
+        const pool = nonTrump.length > 0 ? nonTrump : sixCards;
+
+        // Count off-suit lengths to prioritize creating a void (discarding singleton non-Ace!)
+        const suitCounts = {};
+        for (const c of pool) {
+          const s = effectiveSuit(c, trump);
+          suitCounts[s] = (suitCounts[s] || 0) + 1;
+        }
+
+        let bestCard = pool[0];
+        let bestDropScore = -999;
+
+        for (const c of pool) {
+          const s = effectiveSuit(c, trump);
+          const count = suitCounts[s];
+          let dropScore = 0;
+
+          if (effectiveSuit(c, trump) === trump) {
+            dropScore = -100 - cardPower(c, trump, trump);
+          } else {
+            // Lower rank is better to discard
+            dropScore += (7 - OFF_RANK_POWER[c.rank]) * 2;
+            // Singleton non-Ace gets a huge void-creation bonus!
+            if (count === 1 && c.rank !== 'A') dropScore += 12;
+            // Never drop an Ace if avoidable
+            if (c.rank === 'A') dropScore -= 20;
+            // Dropping from a doubleton with no Ace is okay, less good than creating a void
+            if (count === 2 && c.rank !== 'A') dropScore += 2;
+          }
+
+          if (dropScore > bestDropScore) {
+            bestDropScore = dropScore;
+            bestCard = c;
+          }
+        }
+
+        const isVoidMaker = nonTrump.length > 0 && suitCounts[effectiveSuit(bestCard, trump)] === 1 && bestCard.rank !== 'A';
+        let reason = '';
+        if (nonTrump.length === 0) {
+          reason = `All 6 cards are trump — discard your lowest trump (${formatCard(bestCard)}).`;
+        } else if (isVoidMaker) {
+          reason = `Discard ${formatCard(bestCard)} to short-suit yourself (create a ${SUIT_NAMES[bestCard.suit]} void)! Now you can trump ${SUIT_NAMES[bestCard.suit]} whenever it's led, while keeping your trump and high Aces.`;
+        } else {
+          reason = `Discard ${formatCard(bestCard)} — always keep all your trump and off-suit Aces, and shed your weakest off-suit card.`;
+        }
+
+        return { card: bestCard, reason, isVoidMaker };
+      }
+
+      function getCurrentWinningPlay(trick, trump) {
+        if (trick.length === 0) return null;
+        const ledSuit = effectiveSuit(trick[0].card, trump);
+        let winner = trick[0];
+        let bestPow = cardPower(trick[0].card, trump, ledSuit);
+        for (let i = 1; i < trick.length; i++) {
+          const p = cardPower(trick[i].card, trump, ledSuit);
+          if (p > bestPow) {
+            bestPow = p;
+            winner = trick[i];
+          }
+        }
+        return { ...winner, power: bestPow, ledSuit };
+      }
+
+      function recommendPlayCard(seat) {
+        const hand = state.hands[seat];
+        const trump = state.trump;
+        const ledSuit = state.currentTrick.length > 0 ? effectiveSuit(state.currentTrick[0].card, trump) : null;
+        const legal = legalCards(hand, trump, ledSuit);
+
+        if (legal.length === 1) {
+          return {
+            card: legal[0],
+            reason: `Only legal play (${formatCard(legal[0])}) — you must follow ${SUIT_NAMES[ledSuit]}${isLeftBower(legal[0], trump) ? ' (remember, the Left Bower counts as Trump!)' : ''}.`
+          };
+        }
+
+        const myTeam = teamOf(seat);
+        const weMadeTrump = teamOf(state.makerSeat) === myTeam;
+        const trumps = legal.filter(c => effectiveSuit(c, trump) === trump)
+          .sort((a, b) => cardPower(b, trump, trump) - cardPower(a, trump, trump));
+        const offCards = legal.filter(c => effectiveSuit(c, trump) !== trump)
+          .sort((a, b) => OFF_RANK_POWER[b.rank] - OFF_RANK_POWER[a.rank]);
+
+        // CASE A: LEADING A TRICK
+        if (state.currentTrick.length === 0) {
+          // 1. If we called trump and have Right Bower (or 2+ trump), lead trump!
+          if (weMadeTrump && trumps.length > 0) {
+            const rb = trumps.find(c => isRightBower(c, trump));
+            if (rb) {
+              return { card: rb, reason: `Lead the Right Bower (${formatCard(rb)})! Your team called trump — leading the boss trump pulls opponents' trump out and guarantees the trick.` };
+            }
+            if (trumps.length >= 2) {
+              const pick = trumps[0];
+              return { card: pick, reason: `Lead trump (${formatCard(pick)}) when your team called it — bleeding opponents' trump protects your side winners.` };
+            }
+          }
+          // 2. Lead an off-suit Ace
+          const offAce = offCards.find(c => c.rank === 'A');
+          if (offAce) {
+            return { card: offAce, reason: `Lead your off-suit Ace (${formatCard(offAce)}) — it's a strong trick-winner or forces an opponent to burn a trump.` };
+          }
+          // 3. Otherwise lead highest off-suit (or lowest off-suit if defending and short)
+          if (offCards.length > 0) {
+            const pick = offCards[offCards.length - 1];
+            return { card: pick, reason: `Lead low off-suit (${formatCard(pick)}) to probe the table without wasting trump.` };
+          }
+          const pick = trumps[0];
+          return { card: pick, reason: `Lead your highest remaining trump (${formatCard(pick)}).` };
+        }
+
+        // CASE B: FOLLOWING / PLAYING AFTER LEAD
+        const curWin = getCurrentWinningPlay(state.currentTrick, trump);
+        const partnerWinning = teamOf(curWin.seat) === myTeam;
+        const activePlayers = state.goingAlone ? 3 : 4;
+        const isLastToPlay = state.currentTrick.length === activePlayers - 1;
+
+        const winners = legal
+          .filter(c => cardPower(c, trump, ledSuit) > curWin.power)
+          .sort((a, b) => cardPower(a, trump, ledSuit) - cardPower(b, trump, ledSuit)); // cheapest winner first
+
+        const losers = legal
+          .filter(c => cardPower(c, trump, ledSuit) <= curWin.power)
+          .sort((a, b) => cardPower(a, trump, ledSuit) - cardPower(b, trump, ledSuit)); // cheapest card first
+
+        // If partner is already winning with a strong card (Ace, trump, or we're last to play)
+        if (partnerWinning) {
+          const partnerSafe = isLastToPlay
+            || curWin.power >= 50 // partner trumped or led trump
+            || (curWin.card.rank === 'A' && effectiveSuit(curWin.card, trump) === ledSuit);
+
+          if (partnerSafe) {
+            // Sluff lowest off-suit card (prefer non-trump)
+            const nonTrumpLosers = losers.filter(c => effectiveSuit(c, trump) !== trump);
+            const sluff = nonTrumpLosers[0] || losers[0] || legal[legal.length - 1];
+            return {
+              card: sluff,
+              reason: `Partner is already winning this trick with ${formatCard(curWin.card)}! Never trump or overtake your partner's winner — sluff your lowest card (${formatCard(sluff)}).`
+            };
+          }
+        }
+
+        // Otherwise try to win as cheaply as possible (or take it with highest if 2nd/3rd seat needs to lock it)
+        if (winners.length > 0) {
+          const pick = isLastToPlay ? winners[0] : (winners.find(c => effectiveSuit(c, trump) !== trump) || winners[0]);
+          const isTrumping = effectiveSuit(pick, trump) === trump && ledSuit !== trump;
+          return {
+            card: pick,
+            reason: isTrumping
+              ? `Trump in with ${formatCard(pick)}! You're void in ${SUIT_NAMES[ledSuit]}, so trumping wins the trick cheaply.`
+              : `Win the trick with ${formatCard(pick)} — beat ${formatCard(curWin.card)} without overspending a higher card.`
+          };
+        }
+
+        // Can't win -> throw cheapest off-suit card
+        const nonTrumpLosers = losers.filter(c => effectiveSuit(c, trump) !== trump);
+        const dump = nonTrumpLosers[0] || losers[0];
+        return {
+          card: dump,
+          reason: `You can't beat ${formatCard(curWin.card)} — throw off your lowest card (${formatCard(dump)}) and save your stronger cards for later tricks.`
+        };
+      }
+
+      // ============================================================
+      // 4. DEAL & TURN ORCHESTRATION
+      // ============================================================
+      function buildDeck() {
+        const deck = [];
+        for (const suit of SUITS) {
+          for (const rank of RANKS) {
+            deck.push({ rank, suit, id: `${rank}-${suit}` });
+          }
+        }
+        for (let i = deck.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [deck[i], deck[j]] = [deck[j], deck[i]];
+        }
+        return deck;
+      }
+
+      function startNewMatch() {
+        clearAiTimer();
+        state.score = [0, 0];
+        state.dealer = 3;
+        dealNewHand();
+      }
+
+      function dealNewHand() {
+        clearAiTimer();
+        hideFeedback();
+        state.hintCardId = null;
+        state.hintActionKey = null;
+        state.pendingWarn = null;
+
+        state.dealer = (state.dealer + 1) % 4;
+        state.trump = null;
+        state.makerSeat = null;
+        state.goingAlone = false;
+        state.sitOutSeat = null;
+        state.turnedDownSuit = null;
+        state.tricksWon = [0, 0];
+        state.currentTrick = [];
+        state.trickWinner = null;
+        state.trickCount = 0;
+        state.bidPasses = 0;
+        state.seatStatus = ['', '', '', ''];
+
+        let deck = buildDeck();
+        if (state.drillMode === 'bowers') {
+          // Ensure You (seat 0) get at least one Jack matching the upcard color so Bower play is frequent
+          const up = deck[20];
+          const sameColor = SAME_COLOR_SUIT[up.suit];
+          const jIdx = deck.findIndex((c, idx) => idx >= 5 && idx < 20 && c.rank === 'J' && (c.suit === up.suit || c.suit === sameColor));
+          if (jIdx !== -1) {
+            [deck[0], deck[jIdx]] = [deck[jIdx], deck[0]];
+          }
+        }
+
+        for (let s = 0; s < 4; s++) {
+          state.hands[s] = sortHand(deck.slice(s * 5, s * 5 + 5), null);
+        }
+        state.upcard = deck[20];
+        state.kitty = deck.slice(21);
+        state.phase = 'bid1';
+        state.turnSeat = (state.dealer + 1) % 4;
+
+        renderAll();
+        scheduleAiIfNeeded();
+      }
+
+      function nextActiveSeat(fromSeat) {
+        let s = (fromSeat + 1) % 4;
+        if (s === state.sitOutSeat) s = (s + 1) % 4;
+        return s;
+      }
+
+      function scheduleAiIfNeeded() {
+        clearAiTimer();
+        if (state.pendingWarn) return;
+        if (state.phase === 'bid1' || state.phase === 'bid2' || state.phase === 'discard' || state.phase === 'play') {
+          if (state.turnSeat !== 0) {
+            state.aiTimer = setTimeout(runAiTurn, 650);
+          }
+        }
+      }
+
+      function runAiTurn() {
+        const seat = state.turnSeat;
+        if (state.phase === 'bid1') {
+          const rec = recommendBid1(seat);
+          applyBid1(seat, rec.action);
+        } else if (state.phase === 'bid2') {
+          const rec = recommendBid2(seat);
+          applyBid2(seat, rec.action);
+        } else if (state.phase === 'discard') {
+          const best = chooseBestDiscard(state.hands[seat], state.trump);
+          applyDiscard(seat, best.card.id);
+        } else if (state.phase === 'play') {
+          const rec = recommendPlayCard(seat);
+          applyPlayCard(seat, rec.card.id);
+        }
+      }
+
+      // ============================================================
+      // 5. ACTION HANDLERS WITH COACH INTERCEPTION
+      // ============================================================
+      function recordDecision(isOptimal, summary, explanation, onOptimal, onAnyway) {
+        state.stats.total++;
+        if (isOptimal) state.stats.correct++;
+        savePrefs();
+
+        if (isOptimal) {
+          showFeedback('success', `✓ Optimal Play`, explanation);
+          onAnyway();
+          return;
+        }
+
+        addLog(summary);
+        if (state.coachMode === 'warn') {
+          state.pendingWarn = { onOptimal, onAnyway };
+          showFeedback('warn', `Coach Pause: ${summary}`, explanation, true);
+          renderAll();
+          return;
+        }
+
+        showFeedback('warn', `Coaching Tip: ${summary}`, explanation);
+        onAnyway();
+      }
+
+      function onUserBid1(action) {
+        if (state.phase !== 'bid1' || state.turnSeat !== 0 || state.pendingWarn) return;
+        state.hintActionKey = null;
+        const rec = recommendBid1(0);
+        // Treat 'order' and 'alone' as close enough only if exact; otherwise coach
+        const isOpt = action === rec.action;
+        const labelMap = { pass: 'Pass', order: state.dealer === 0 ? 'Pick It Up' : 'Order It Up', alone: 'Go Alone' };
+        recordDecision(
+          isOpt,
+          `You chose ${labelMap[action]} → Optimal: ${labelMap[rec.action]}`,
+          rec.reason,
+          () => applyBid1(0, rec.action),
+          () => applyBid1(0, action)
+        );
+      }
+
+      function applyBid1(seat, action) {
+        if (action === 'pass') {
+          state.seatStatus[seat] = 'Pass';
+          state.bidPasses++;
+          if (state.bidPasses >= 4) {
+            state.turnedDownSuit = state.upcard.suit;
+            state.phase = 'bid2';
+            state.bidPasses = 0;
+            state.turnSeat = (state.dealer + 1) % 4;
+            state.seatStatus = ['', '', '', ''];
+          } else {
+            state.turnSeat = (seat + 1) % 4;
+          }
+          renderAll();
+          scheduleAiIfNeeded();
+          return;
+        }
+
+        // Ordered up!
+        state.trump = state.upcard.suit;
+        state.makerSeat = seat;
+        state.goingAlone = action === 'alone';
+        state.sitOutSeat = state.goingAlone ? (seat + 2) % 4 : null;
+        state.seatStatus = ['', '', '', ''];
+        state.seatStatus[seat] = state.goingAlone
+          ? `Alone (${state.trump})`
+          : (seat === state.dealer ? `Picked up ${state.trump}` : `Ordered ${state.trump}`);
+        if (state.sitOutSeat !== null) state.seatStatus[state.sitOutSeat] = 'Sitting Out';
+
+        // Dealer takes upcard and must discard 1 card
+        state.hands[state.dealer].push(state.upcard);
+        for (let s = 0; s < 4; s++) {
+          state.hands[s] = sortHand(state.hands[s], state.trump);
+        }
+        state.phase = 'discard';
+        state.turnSeat = state.dealer;
+        renderAll();
+        scheduleAiIfNeeded();
+      }
+
+      function onUserBid2(action) {
+        if (state.phase !== 'bid2' || state.turnSeat !== 0 || state.pendingWarn) return;
+        state.hintActionKey = null;
+        const rec = recommendBid2(0);
+        const isOpt = action === rec.action;
+        const fmt = (a) => {
+          if (a === 'pass') return 'Pass';
+          const [kind, s] = a.split(':');
+          return kind === 'alone' ? `Call ${SUIT_NAMES[s]} Alone` : `Call ${SUIT_NAMES[s]}`;
+        };
+        recordDecision(
+          isOpt,
+          `You chose ${fmt(action)} → Optimal: ${fmt(rec.action)}`,
+          rec.reason,
+          () => applyBid2(0, rec.action),
+          () => applyBid2(0, action)
+        );
+      }
+
+      function applyBid2(seat, action) {
+        if (action === 'pass') {
+          state.seatStatus[seat] = 'Pass';
+          state.bidPasses++;
+          if (state.bidPasses >= 4) {
+            // Redeal (only happens if Stick the Dealer is OFF)
+            showFeedback('info', 'All Passed — Redealing', 'Everyone passed in Round 2 (Stick the Dealer is off). Dealing a fresh hand.');
+            state.phase = 'handDone';
+            renderAll();
+            return;
+          }
+          state.turnSeat = (seat + 1) % 4;
+          renderAll();
+          scheduleAiIfNeeded();
+          return;
+        }
+
+        const [kind, suit] = action.split(':');
+        state.trump = suit;
+        state.makerSeat = seat;
+        state.goingAlone = kind === 'alone';
+        state.sitOutSeat = state.goingAlone ? (seat + 2) % 4 : null;
+        state.seatStatus = ['', '', '', ''];
+        state.seatStatus[seat] = state.goingAlone ? `Alone (${suit})` : `Called ${suit}`;
+        if (state.sitOutSeat !== null) state.seatStatus[state.sitOutSeat] = 'Sitting Out';
+
+        for (let s = 0; s < 4; s++) {
+          state.hands[s] = sortHand(state.hands[s], state.trump);
+        }
+        beginTrickPlay();
+      }
+
+      function onUserDiscard(cardId) {
+        if (state.phase !== 'discard' || state.turnSeat !== 0 || state.pendingWarn) return;
+        state.hintCardId = null;
+        const best = chooseBestDiscard(state.hands[0], state.trump);
+        const chosen = state.hands[0].find(c => c.id === cardId);
+        // Accept any equally-low non-trump singleton/low discard, or exact best
+        const isOpt = cardId === best.card.id
+          || (effectiveSuit(chosen, state.trump) !== state.trump && chosen.rank === best.card.rank && !best.isVoidMaker);
+        recordDecision(
+          isOpt,
+          `Discarded ${formatCard(chosen)} → Optimal: ${formatCard(best.card)}`,
+          best.reason,
+          () => applyDiscard(0, best.card.id),
+          () => applyDiscard(0, cardId)
+        );
+      }
+
+      function applyDiscard(seat, cardId) {
+        state.hands[seat] = state.hands[seat].filter(c => c.id !== cardId);
+        state.hands[seat] = sortHand(state.hands[seat], state.trump);
+        beginTrickPlay();
+      }
+
+      function beginTrickPlay() {
+        state.phase = 'play';
+        state.currentTrick = [];
+        state.trickCount = 0;
+        let firstLead = (state.dealer + 1) % 4;
+        if (firstLead === state.sitOutSeat) firstLead = (firstLead + 1) % 4;
+        state.turnSeat = firstLead;
+        renderAll();
+        scheduleAiIfNeeded();
+      }
+
+      function onUserPlayCard(cardId) {
+        if (state.phase !== 'play' || state.turnSeat !== 0 || state.pendingWarn) return;
+        const ledSuit = state.currentTrick.length > 0 ? effectiveSuit(state.currentTrick[0].card, state.trump) : null;
+        const legal = legalCards(state.hands[0], state.trump, ledSuit);
+        const chosen = legal.find(c => c.id === cardId);
+        if (!chosen) return;
+
+        state.hintCardId = null;
+        const rec = recommendPlayCard(0);
+        // If only 1 legal card, don't inflate stats or nag
+        if (legal.length === 1) {
+          applyPlayCard(0, cardId);
+          return;
+        }
+
+        // Consider same-effect cards (e.g. two losing low off-suit cards) acceptable
+        const samePower = cardPower(chosen, state.trump, ledSuit) === cardPower(rec.card, state.trump, ledSuit)
+          && effectiveSuit(chosen, state.trump) === effectiveSuit(rec.card, state.trump);
+        const isOpt = chosen.id === rec.card.id || samePower;
+
+        recordDecision(
+          isOpt,
+          `Played ${formatCard(chosen)} → Optimal: ${formatCard(rec.card)}`,
+          rec.reason,
+          () => applyPlayCard(0, rec.card.id),
+          () => applyPlayCard(0, cardId)
+        );
+      }
+
+      function applyPlayCard(seat, cardId) {
+        const idx = state.hands[seat].findIndex(c => c.id === cardId);
+        if (idx === -1) return;
+        const [card] = state.hands[seat].splice(idx, 1);
+        state.currentTrick.push({ seat, card });
+
+        const needed = state.goingAlone ? 3 : 4;
+        if (state.currentTrick.length < needed) {
+          state.turnSeat = nextActiveSeat(seat);
+          renderAll();
+          scheduleAiIfNeeded();
+          return;
+        }
+
+        // Trick complete!
+        const win = getCurrentWinningPlay(state.currentTrick, state.trump);
+        state.trickWinner = win.seat;
+        state.tricksWon[teamOf(win.seat)]++;
+        state.trickCount++;
+        state.phase = 'trickPause';
+        renderAll();
+
+        state.aiTimer = setTimeout(() => {
+          if (state.trickCount >= 5) {
+            finishHand();
+          } else {
+            state.currentTrick = [];
+            state.trickWinner = null;
+            state.turnSeat = win.seat;
+            state.phase = 'play';
+            renderAll();
+            scheduleAiIfNeeded();
+          }
+        }, 1250);
+      }
+
+      function finishHand() {
+        const makerTeam = teamOf(state.makerSeat);
+        const defTeam = 1 - makerTeam;
+        const makerTricks = state.tricksWon[makerTeam];
+
+        let pts = 0;
+        let winnerTeam = makerTeam;
+        let headline = '';
+
+        if (makerTricks === 5) {
+          pts = state.goingAlone ? 4 : 2;
+          headline = state.goingAlone
+            ? `Lone March! ${makerTeam === 0 ? 'Your team' : 'Opponents'} swept all 5 tricks alone (+4 pts)!`
+            : `March! ${makerTeam === 0 ? 'Your team' : 'Opponents'} swept all 5 tricks (+2 pts)!`;
+        } else if (makerTricks >= 3) {
+          pts = 1;
+          headline = `${makerTeam === 0 ? 'Your team' : 'Opponents'} made trump with ${makerTricks} tricks (+1 pt).`;
+        } else {
+          winnerTeam = defTeam;
+          pts = 2;
+          headline = `EUCHRED! ${defTeam === 0 ? 'Your team' : 'Opponents'} stopped the makers (${5 - makerTricks} tricks) for +2 pts!`;
+        }
+
+        state.score[winnerTeam] += pts;
+        const matchOver = state.score[0] >= 10 || state.score[1] >= 10;
+        state.phase = matchOver ? 'matchDone' : 'handDone';
+
+        showFeedback(
+          winnerTeam === 0 ? 'success' : 'warn',
+          matchOver
+            ? (state.score[0] >= 10 ? '🏆 Match Won! (You reached 10 points)' : 'Match Over — Opponents reached 10 points')
+            : 'Hand Complete',
+          headline
+        );
+        renderAll();
+      }
+
+      // ============================================================
+      // 6. UI RENDERING
+      // ============================================================
+      function createCardEl(card, { small = false, clickable = false, disabled = false, hint = false, onClick = null } = {}) {
+        const el = document.createElement('div');
+        const isRed = isRedSuit(card.suit);
+        const rb = isRightBower(card, state.trump);
+        const lb = isLeftBower(card, state.trump);
+        const isTrump = state.trump && effectiveSuit(card, state.trump) === state.trump;
+
+        el.className = `playing-card card-face anim-pop flex flex-col justify-between p-1.5 ${small ? 'sm-card' : ''} ${isRed ? 'card-red' : ''} ${isTrump ? 'card-trump-glow' : ''} ${clickable ? 'card-clickable' : ''} ${disabled ? 'card-disabled' : ''} ${hint ? 'card-hint' : ''}`;
+        el.innerHTML = `
+          <div class="flex flex-col items-start leading-none">
+            <span class="${small ? 'text-xs' : 'text-sm sm:text-base'} font-bold font-mono tracking-tight">${card.rank}</span>
+            <span class="${small ? 'text-[11px]' : 'text-xs sm:text-sm'}">${card.suit}</span>
+          </div>
+          <div class="${small ? 'text-xl' : 'text-2xl sm:text-3xl'} self-center leading-none">${card.suit}</div>
+          <div class="flex flex-col items-end leading-none rotate-180">
+            <span class="${small ? 'text-xs' : 'text-sm sm:text-base'} font-bold font-mono tracking-tight">${card.rank}</span>
+            <span class="${small ? 'text-[11px]' : 'text-xs sm:text-sm'}">${card.suit}</span>
+          </div>
+          ${rb ? `<span class="bower-tag rb-tag">RIGHT</span>` : ''}
+          ${lb ? `<span class="bower-tag lb-tag">LEFT</span>` : ''}
+        `;
+        if (clickable && onClick) el.addEventListener('click', onClick);
+        return el;
+      }
+
+      function renderAll() {
+        // Scoreboard
+        document.getElementById('scoreUs').textContent = state.score[0];
+        document.getElementById('scoreThem').textContent = state.score[1];
+        document.getElementById('tricksUs').textContent = `${state.tricksWon[0]} trick${state.tricksWon[0] === 1 ? '' : 's'}`;
+        document.getElementById('tricksThem').textContent = `${state.tricksWon[1]} trick${state.tricksWon[1] === 1 ? '' : 's'}`;
+
+        const trumpEl = document.getElementById('trumpDisplay');
+        const makersEl = document.getElementById('makersDisplay');
+        const orderPill = document.getElementById('trumpOrderPill');
+
+        if (state.trump) {
+          trumpEl.textContent = `${state.trump} ${SUIT_NAMES[state.trump]}`;
+          trumpEl.className = `text-lg font-bold font-mono ${isRedSuit(state.trump) ? 'text-rose-400' : 'text-slate-100'}`;
+          const mTeam = teamOf(state.makerSeat) === 0 ? 'Us' : 'Them';
+          makersEl.textContent = `${SEAT_NAMES[state.makerSeat]} (${mTeam})${state.goingAlone ? ' · Alone' : ''}`;
+
+          const lbSuit = SAME_COLOR_SUIT[state.trump];
+          orderPill.classList.remove('hidden');
+          orderPill.innerHTML = `Trump: <strong class="text-yellow-300">J${state.trump}</strong> &gt; <strong class="text-sky-300">J${lbSuit}</strong> &gt; A &gt; K &gt; Q &gt; 10 &gt; 9`;
+        } else {
+          trumpEl.textContent = state.upcard ? `${state.upcard.suit}?` : '—';
+          trumpEl.className = 'text-lg font-bold font-mono text-[var(--muted-foreground)]';
+          makersEl.textContent = state.phase === 'bid2' ? 'Round 2 Bid' : (state.phase === 'bid1' ? 'Round 1 Bid' : 'Ready');
+          orderPill.classList.add('hidden');
+        }
+
+        const acc = state.stats.total > 0 ? `${((state.stats.correct / state.stats.total) * 100).toFixed(1)}%` : '—';
+        document.getElementById('statAccuracy').textContent = acc;
+        document.getElementById('statMoves').textContent = `${state.stats.total} move${state.stats.total === 1 ? '' : 's'}`;
+
+        // Dealer badges & statuses
+        for (let s = 0; s < 4; s++) {
+          document.getElementById(`badge-${s}`).classList.toggle('hidden', s !== state.dealer || state.phase === 'idle');
+          document.getElementById(`status-${s}`).textContent = state.seatStatus[s] || '';
+        }
+
+        // AI card backs
+        [1, 2, 3].forEach(s => {
+          const el = document.getElementById(`hand-${s}`);
+          el.innerHTML = '';
+          if (state.sitOutSeat === s) {
+            el.innerHTML = `<span class="text-[11px] italic text-emerald-200/50">Sitting out</span>`;
+            return;
+          }
+          const count = state.hands[s].length;
+          for (let i = 0; i < count; i++) {
+            const back = document.createElement('div');
+            back.className = 'card-back-mini';
+            if (s === 1 || s === 3) back.style.marginTop = i > 0 ? '-18px' : '0';
+            el.appendChild(back);
+          }
+        });
+
+        renderCenterArea();
+        renderPlayerHand();
+        renderBannerAndActions();
+      }
+
+      function renderCenterArea() {
+        const center = document.getElementById('centerArea');
+        center.innerHTML = '';
+
+        if (state.phase === 'idle') {
+          center.innerHTML = `<div class="text-xs sm:text-sm text-emerald-100/70 text-center px-3">Click <strong>Deal Hand</strong> to start a 4-player Euchre match</div>`;
+          return;
+        }
+
+        if (state.phase === 'bid1' || state.phase === 'bid2') {
+          const wrap = document.createElement('div');
+          wrap.className = 'flex flex-col items-center gap-2';
+          const lbl = document.createElement('div');
+          lbl.className = 'text-xs uppercase tracking-wider text-emerald-200/80 font-semibold';
+          lbl.textContent = state.phase === 'bid1' ? 'Upcard (Round 1 Bid)' : `Turned Down ${SUIT_NAMES[state.turnedDownSuit]} (Round 2)`;
+          wrap.appendChild(lbl);
+
+          if (state.phase === 'bid1' && state.upcard) {
+            wrap.appendChild(createCardEl(state.upcard, { small: true }));
+          } else {
+            const back = document.createElement('div');
+            back.className = 'playing-card sm-card bg-red-800 border-2 border-white/80 flex items-center justify-center text-xs text-white/80 font-semibold';
+            back.textContent = 'KITTY';
+            wrap.appendChild(back);
+          }
+          center.appendChild(wrap);
+          return;
+        }
+
+        if (state.phase === 'discard') {
+          center.innerHTML = `<div class="text-xs sm:text-sm text-yellow-200 text-center px-3 font-medium">
+            ${state.dealer === 0 ? 'You picked up the ' + formatCard(state.upcard) + ' — click 1 card in your hand to discard!' : SEAT_NAMES[state.dealer] + ' is discarding...'}
+          </div>`;
+          return;
+        }
+
+        // Play / Trick Pause / Hand Done -> show 4-seat trick grid
+        const grid = document.createElement('div');
+        grid.className = 'grid grid-cols-3 grid-rows-3 items-center justify-items-center gap-1.5 w-full max-w-[260px]';
+        const slotPos = {
+          2: 'col-start-2 row-start-1',
+          1: 'col-start-1 row-start-2',
+          3: 'col-start-3 row-start-2',
+          0: 'col-start-2 row-start-3'
+        };
+
+        for (const play of state.currentTrick) {
+          const holder = document.createElement('div');
+          holder.className = `${slotPos[play.seat]} flex flex-col items-center`;
+          const cEl = createCardEl(play.card, { small: true });
+          if (state.trickWinner === play.seat) {
+            cEl.style.boxShadow = '0 0 0 3px #facc15, 0 8px 18px rgba(0,0,0,0.5)';
+          }
+          holder.appendChild(cEl);
+          grid.appendChild(holder);
+        }
+
+        if (state.currentTrick.length === 0) {
+          center.innerHTML = `<div class="text-xs text-emerald-100/70">Trick ${state.trickCount + 1} of 5 · ${SEAT_NAMES[state.turnSeat]} to lead</div>`;
+        } else {
+          center.appendChild(grid);
+        }
+      }
+
+      function renderPlayerHand() {
+        const handEl = document.getElementById('playerHand');
+        handEl.innerHTML = '';
+
+        if (state.sitOutSeat === 0) {
+          handEl.innerHTML = `<div class="text-xs italic text-emerald-100/70">Your partner is going alone — sitting out this hand</div>`;
+          return;
+        }
+
+        const isDiscardTurn = state.phase === 'discard' && state.turnSeat === 0 && !state.pendingWarn;
+        const isPlayTurn = state.phase === 'play' && state.turnSeat === 0 && !state.pendingWarn;
+        const ledSuit = state.currentTrick.length > 0 ? effectiveSuit(state.currentTrick[0].card, state.trump) : null;
+        const legal = isPlayTurn ? legalCards(state.hands[0], state.trump, ledSuit) : [];
+        const legalIds = new Set(legal.map(c => c.id));
+
+        for (const card of state.hands[0]) {
+          const canClick = isDiscardTurn || (isPlayTurn && legalIds.has(card.id));
+          const isDisabled = isPlayTurn && !legalIds.has(card.id);
+          const el = createCardEl(card, {
+            clickable: canClick,
+            disabled: isDisabled,
+            hint: state.hintCardId === card.id,
+            onClick: () => {
+              if (isDiscardTurn) onUserDiscard(card.id);
+              else if (isPlayTurn) onUserPlayCard(card.id);
+            }
+          });
+          if (isDisabled) el.title = `Must follow ${SUIT_NAMES[ledSuit]}`;
+          handEl.appendChild(el);
+        }
+      }
+
+      function renderBannerAndActions() {
+        const banner = document.getElementById('tableBanner');
+        const ctx = document.getElementById('contextActions');
+        const btnHint = document.getElementById('btnHint');
+        const btnNext = document.getElementById('btnNext');
+
+        ctx.innerHTML = '';
+        const isUserTurn = !state.pendingWarn && state.turnSeat === 0 && ['bid1', 'bid2', 'discard', 'play'].includes(state.phase);
+        btnHint.disabled = !isUserTurn;
+
+        if (state.phase === 'idle') {
+          banner.innerHTML = `Click <span class="text-[var(--primary)]">Deal Hand</span> to start a Euchre match`;
+          btnNext.disabled = false;
+          btnNext.textContent = 'Deal Hand';
+          btnNext.classList.remove('opacity-40');
+          return;
+        }
+
+        if (state.phase === 'handDone' || state.phase === 'matchDone') {
+          banner.innerHTML = state.phase === 'matchDone'
+            ? (state.score[0] >= 10 ? `<span class="text-emerald-400">You won the match ${state.score[0]}–${state.score[1]}!</span>` : `<span class="text-rose-400">Opponents won ${state.score[1]}–${state.score[0]}.</span>`)
+            : `Hand complete — Score: <strong>Us ${state.score[0]}</strong> – <strong>Them ${state.score[1]}</strong>`;
+          btnNext.disabled = false;
+          btnNext.textContent = state.phase === 'matchDone' ? 'New Match' : 'Next Hand';
+          btnNext.classList.remove('opacity-40');
+          return;
+        }
+
+        btnNext.disabled = true;
+        btnNext.classList.add('opacity-40');
+
+        if (state.pendingWarn) {
+          banner.innerHTML = `<span class="text-amber-400">Coach paused your move — review the tip below</span>`;
+          return;
+        }
+
+        if (state.phase === 'bid1') {
+          if (state.turnSeat === 0) {
+            const label = state.dealer === 0 ? `Pick Up ${formatCard(state.upcard)}` : `Order Up ${state.upcard.suit}`;
+            banner.innerHTML = `Round 1 Bid: <span class="text-yellow-300">${label}</span> or Pass?`;
+            ctx.appendChild(makeActionBtn(label, 'order', 'bg-emerald-600 hover:bg-emerald-500 text-white', () => onUserBid1('order')));
+            ctx.appendChild(makeActionBtn('Go Alone', 'alone', 'bg-purple-600 hover:bg-purple-500 text-white', () => onUserBid1('alone')));
+            ctx.appendChild(makeActionBtn('Pass', 'pass', 'bg-slate-700 hover:bg-slate-600 text-white', () => onUserBid1('pass')));
+          } else {
+            banner.textContent = `Round 1 Bidding — ${SEAT_NAMES[state.turnSeat]} is thinking...`;
+          }
+        } else if (state.phase === 'bid2') {
+          if (state.turnSeat === 0) {
+            const mustCall = state.dealer === 0 && state.stickTheDealer;
+            banner.innerHTML = mustCall
+              ? `<span class="text-amber-300">Stick the Dealer!</span> You must name trump:`
+              : `Round 2 Bid: Name a suit (other than ${state.turnedDownSuit}) or Pass`;
+            const suitsLeft = SUITS.filter(s => s !== state.turnedDownSuit);
+            for (const s of suitsLeft) {
+              const colorCls = isRedSuit(s) ? 'bg-rose-700 hover:bg-rose-600 text-white' : 'bg-blue-700 hover:bg-blue-600 text-white';
+              ctx.appendChild(makeActionBtn(`Call ${s}`, `call:${s}`, colorCls, () => onUserBid2(`call:${s}`)));
+            }
+            // Alone toggle button for Round 2
+            for (const s of suitsLeft) {
+              ctx.appendChild(makeActionBtn(`${s} Alone`, `alone:${s}`, 'bg-purple-700 hover:bg-purple-600 text-white', () => onUserBid2(`alone:${s}`)));
+            }
+            if (!mustCall) {
+              ctx.appendChild(makeActionBtn('Pass', 'pass', 'bg-slate-700 hover:bg-slate-600 text-white', () => onUserBid2('pass')));
+            }
+          } else {
+            banner.textContent = `Round 2 Bidding — ${SEAT_NAMES[state.turnSeat]} is thinking...`;
+          }
+        } else if (state.phase === 'discard') {
+          banner.innerHTML = state.turnSeat === 0
+            ? `Click <span class="text-yellow-300">1 card</span> in your hand to discard (tip: short-suit yourself!)`
+            : `${SEAT_NAMES[state.dealer]} is choosing a discard...`;
+        } else if (state.phase === 'play') {
+          if (state.turnSeat === 0) {
+            const ledSuit = state.currentTrick.length > 0 ? effectiveSuit(state.currentTrick[0].card, state.trump) : null;
+            banner.innerHTML = ledSuit
+              ? `Your turn — follow <span class="text-yellow-300">${SUIT_NAMES[ledSuit]}</span> (or trump/sluff if void)`
+              : `Your lead (Trick ${state.trickCount + 1} of 5) — click a card to play`;
+          } else {
+            banner.textContent = `Trick ${state.trickCount + 1} of 5 — ${SEAT_NAMES[state.turnSeat]} to play...`;
+          }
+        } else if (state.phase === 'trickPause') {
+          banner.innerHTML = `<span class="text-emerald-300">${SEAT_NAMES[state.trickWinner]}</span> wins Trick ${state.trickCount}!`;
+        }
+      }
+
+      function makeActionBtn(label, actionKey, cls, onClick) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = label;
+        btn.className = `text-xs sm:text-sm px-3 py-2 rounded-lg font-semibold transition ${cls} ${state.hintActionKey === actionKey ? 'hint-btn-pulse' : ''}`;
+        btn.addEventListener('click', onClick);
+        return btn;
+      }
+
+      function showHint() {
+        if (state.turnSeat !== 0 || state.pendingWarn) return;
+        state.hintCardId = null;
+        state.hintActionKey = null;
+
+        if (state.phase === 'bid1') {
+          const rec = recommendBid1(0);
+          state.hintActionKey = rec.action;
+          showFeedback('info', `💡 Bidding Hint`, rec.reason);
+        } else if (state.phase === 'bid2') {
+          const rec = recommendBid2(0);
+          state.hintActionKey = rec.action;
+          showFeedback('info', `💡 Round 2 Hint`, rec.reason);
+        } else if (state.phase === 'discard') {
+          const best = chooseBestDiscard(state.hands[0], state.trump);
+          state.hintCardId = best.card.id;
+          showFeedback('info', `💡 Discard Hint: Drop ${formatCard(best.card)}`, best.reason);
+        } else if (state.phase === 'play') {
+          const rec = recommendPlayCard(0);
+          state.hintCardId = rec.card.id;
+          showFeedback('info', `💡 Play Hint: ${formatCard(rec.card)}`, rec.reason);
+        }
+        renderAll();
+      }
+
+      function showFeedback(kind, title, text, showWarnBtns = false) {
+        const panel = document.getElementById('feedbackPanel');
+        const header = document.getElementById('feedbackHeader');
+        const body = document.getElementById('feedbackBody');
+        const warn = document.getElementById('warnActions');
+
+        panel.classList.remove('hidden', 'border-emerald-500/50', 'border-amber-500/60', 'border-blue-500/50');
+        if (kind === 'success') {
+          panel.classList.add('border-emerald-500/50');
+          header.className = 'text-sm font-semibold text-emerald-400 flex items-center gap-2';
+        } else if (kind === 'warn') {
+          panel.classList.add('border-amber-500/60');
+          header.className = 'text-sm font-semibold text-amber-400 flex items-center gap-2';
+        } else {
+          panel.classList.add('border-blue-500/50');
+          header.className = 'text-sm font-semibold text-blue-400 flex items-center gap-2';
+        }
+
+        header.textContent = title;
+        body.textContent = text;
+        warn.classList.toggle('hidden', !showWarnBtns);
+      }
+
+      function hideFeedback() {
+        document.getElementById('feedbackPanel').classList.add('hidden');
+        document.getElementById('warnActions').classList.add('hidden');
+      }
+
+      function addLog(text) {
+        state.logs.unshift(text);
+        if (state.logs.length > 20) state.logs.pop();
+        document.getElementById('logPanel').classList.remove('hidden');
+        document.getElementById('logList').innerHTML = state.logs.map(t => `
+          <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--content)]/60 border border-[var(--card-border)]">
+            <span class="text-amber-400 font-bold">!</span>
+            <span class="text-[var(--secondary-foreground)]">${t}</span>
+          </div>
+        `).join('');
+      }
+
+      // ============================================================
+      // 7. EVENT LISTENERS & INIT
+      // ============================================================
+      document.getElementById('btnNext').addEventListener('click', () => {
+        if (state.phase === 'idle' || state.phase === 'matchDone') startNewMatch();
+        else if (state.phase === 'handDone') dealNewHand();
+      });
+
+      document.getElementById('newGameBtn').addEventListener('click', startNewMatch);
+      document.getElementById('btnHint').addEventListener('click', showHint);
+
+      document.getElementById('btnUseOptimal').addEventListener('click', () => {
+        if (!state.pendingWarn) return;
+        const fn = state.pendingWarn.onOptimal;
+        state.pendingWarn = null;
+        document.getElementById('warnActions').classList.add('hidden');
+        fn();
+      });
+
+      document.getElementById('btnPlayAnyway').addEventListener('click', () => {
+        if (!state.pendingWarn) return;
+        const fn = state.pendingWarn.onAnyway;
+        state.pendingWarn = null;
+        document.getElementById('warnActions').classList.add('hidden');
+        fn();
+      });
+
+      document.getElementById('coachMode').addEventListener('change', (e) => {
+        state.coachMode = e.target.value;
+        savePrefs();
+      });
+      document.getElementById('drillMode').addEventListener('change', (e) => {
+        state.drillMode = e.target.value;
+        savePrefs();
+      });
+      document.getElementById('stickRule').addEventListener('change', (e) => {
+        state.stickTheDealer = e.target.value === 'true';
+        document.getElementById('ruleBadge').textContent = state.stickTheDealer
+          ? '24-Card · Stick the Dealer · To 10'
+          : '24-Card · Redeal on All Pass · To 10';
+        savePrefs();
+      });
+
+      document.getElementById('toggleGuideBtn').addEventListener('click', () => {
+        document.getElementById('guidePanel').classList.toggle('hidden');
+      });
+      document.getElementById('closeGuideBtn').addEventListener('click', () => {
+        document.getElementById('guidePanel').classList.add('hidden');
+      });
+      document.getElementById('toggleBowerRefBtn').addEventListener('click', () => {
+        document.getElementById('bowerRefPanel').classList.toggle('hidden');
+      });
+      document.getElementById('closeBowerRefBtn').addEventListener('click', () => {
+        document.getElementById('bowerRefPanel').classList.add('hidden');
+      });
+      document.getElementById('clearLogBtn').addEventListener('click', () => {
+        state.logs = [];
+        document.getElementById('logPanel').classList.add('hidden');
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+        if (e.key === '?') showHint();
+        if (e.code === 'Space' && (state.phase === 'idle' || state.phase === 'handDone' || state.phase === 'matchDone')) {
+          e.preventDefault();
+          if (state.phase === 'handDone') dealNewHand();
+          else startNewMatch();
+        }
+      });
+
+      loadPrefs();
+      document.getElementById('coachMode').value = state.coachMode;
+      document.getElementById('drillMode').value = state.drillMode;
+      document.getElementById('stickRule').value = String(state.stickTheDealer);
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
