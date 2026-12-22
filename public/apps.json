@@ -1,5 +1,13 @@
 [
   {
+    "id": "video-poker-trainer",
+    "name": "Video Poker Trainer",
+    "description": "Exact 32-hold EV solver for 5-coin video poker (Bonus Poker, Double Bonus, Jacks or Better, TDB, DDB) with instant coaching feedback.",
+    "path": "./apps/video-poker-trainer/",
+    "icon": "🃏",
+    "tags": ["games", "trainer"]
+  },
+  {
     "id": "scratchpad",
     "name": "Quick Scratchpad",
     "description": "Instant, auto-saved notepad with word and character counts. Great for drafting prompts or jotting notes on any device.",

@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Video Poker Trainer — Machine #250973</title>
+  <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script>
+    // Apply dark mode theme automatically when opened in a normal standalone browser
+    (function () {
+      const root = document.documentElement;
+      const hasHostTheme = getComputedStyle(root).getPropertyValue('--background').trim().length > 0;
+      if (!hasHostTheme) {
+        const darkTokens = {
+          '--background': '#0b1120',
+          '--content': '#1e293b',
+          '--card': '#111827',
+          '--border': '#293548',
+          '--card-border': '#1f2937',
+          '--foreground': '#f1f5f9',
+          '--muted-foreground': '#94a3b8',
+          '--primary': '#2563eb',
+          '--primary-foreground': '#ffffff',
+          '--secondary': '#1e293b',
+          '--secondary-foreground': '#cbd5e1',
+          '--success': '#22c55e',
+          '--warning': '#f59e0b',
+          '--error': '#f87171'
+        };
+        for (const [k, v] of Object.entries(darkTokens)) root.style.setProperty(k, v);
+        root.style.colorScheme = 'dark';
+      }
+    })();
+  </script>
+  <style>
+    .playing-card {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
+      user-select: none;
+      -webkit-user-select: none;
+      position: relative;
+      overflow: hidden;
+    }
+    .playing-card:hover:not(:disabled) {
+      transform: translateY(-5px);
+      box-shadow: 0 12px 22px -6px rgba(0, 0, 0, 0.45);
+    }
+    .playing-card.is-held {
+      transform: translateY(-10px);
+      box-shadow: 0 16px 28px -6px rgba(0, 0, 0, 0.55), 0 0 0 3px #facc15;
+    }
+    .playing-card.is-optimal-hint {
+      box-shadow: 0 16px 28px -6px rgba(0, 0, 0, 0.55), 0 0 0 3px #22c55e;
+    }
+    .playing-card.is-mistake-miss {
+      box-shadow: 0 0 0 3px #f59e0b;
+    }
+    .casino-felt {
+      background:
+        radial-gradient(ellipse at 50% 35%, rgba(22, 101, 52, 0.92) 0%, rgba(15, 70, 38, 0.96) 65%, rgba(10, 48, 26, 1) 100%);
+      box-shadow: inset 0 2px 18px rgba(0, 0, 0, 0.45);
+    }
+    .card-face {
+      background: linear-gradient(165deg, #ffffff 0%, #fcfbf7 65%, #f3f0e6 100%);
+      color: #141820;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.32), inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+    }
+    .card-red {
+      color: #c81e1e;
+    }
+    .card-back-outer {
+      background: #ffffff;
+      padding: 4px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+    }
+    .card-back-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 6px;
+      border: 1.5px solid #991b1b;
+      background-color: #b91c1c;
+      background-image:
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.28) 0px, rgba(255,255,255,0.28) 2px, transparent 2px, transparent 7px),
+        repeating-linear-gradient(-45deg, rgba(255,255,255,0.28) 0px, rgba(255,255,255,0.28) 2px, transparent 2px, transparent 7px);
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35);
+    }
+    .held-stamp {
+      background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
+      color: #111827;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+      letter-spacing: 0.12em;
+    }
+    .hold-suggest-stamp {
+      background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      letter-spacing: 0.08em;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="max-w-5xl mx-auto p-3 sm:p-5 space-y-4">
+
+    <!-- Header & Controls -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 class="text-base sm:text-lg font-semibold tracking-tight flex items-center gap-2">
+            <span>Video Poker Trainer</span>
+            <span class="text-xs font-mono px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">Machine #250973</span>
+          </h1>
+          <p class="text-xs text-[var(--muted-foreground)]">Exact 32-hold EV solver · 5-coin max bet · Instant feedback on every decision</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="../../" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">
+            ← AI-Slop
+          </a>
+          <button id="togglePaytableBtn" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:opacity-90 transition">
+            Paytable
+          </button>
+          <button id="resetStatsBtn" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:opacity-90 transition">
+            Reset Stats
+          </button>
+        </div>
+      </div>
+
+      <!-- Controls Row -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-[var(--card-border)]">
+        <label class="flex flex-col gap-1 text-xs text-[var(--muted-foreground)]">
+          Game Paytable
+          <select id="gameSelect" class="text-xs sm:text-sm rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] px-2.5 py-1.5 focus:outline-none">
+            <option value="bp_6_5">1. 6/5 Bonus Poker — 96.87% (Best)</option>
+            <option value="db_9_6_4">2. 9/6/4 Double Bonus — 96.38%</option>
+            <option value="job_7_5">3. 7/5 Jacks or Better — 96.15%</option>
+            <option value="tdb_8_5">4. 8/5 Triple Double Bonus — 95.97%</option>
+            <option value="ddb_7_5">5. 7/5 Double Double Bonus — 95.71%</option>
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-1 text-xs text-[var(--muted-foreground)]">
+          Feedback Mode
+          <select id="feedbackMode" class="text-xs sm:text-sm rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] px-2.5 py-1.5 focus:outline-none">
+            <option value="warn">Coach: Warn before suboptimal draw</option>
+            <option value="after">Flow: Show feedback after draw</option>
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-1 text-xs text-[var(--muted-foreground)]">
+          Deal Type
+          <select id="dealMode" class="text-xs sm:text-sm rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] px-2.5 py-1.5 focus:outline-none">
+            <option value="random">Random 52-card shuffle</option>
+            <option value="tricky">Tricky decisions (close spots)</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <!-- Stats Bar -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2.5">
+        <div class="text-xs text-[var(--muted-foreground)]">Credits</div>
+        <div class="flex items-baseline gap-1.5">
+          <span id="statCredits" class="text-lg font-bold font-mono tabular-nums">500</span>
+          <span id="statLastWin" class="text-xs font-mono text-[var(--success)]"></span>
+        </div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2.5">
+        <div class="text-xs text-[var(--muted-foreground)]">Accuracy</div>
+        <div class="flex items-baseline gap-1.5">
+          <span id="statAccuracy" class="text-lg font-bold font-mono tabular-nums">—</span>
+          <span id="statHands" class="text-xs text-[var(--muted-foreground)] font-mono">0 hands</span>
+        </div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2.5">
+        <div class="text-xs text-[var(--muted-foreground)]">EV Lost</div>
+        <div class="flex items-baseline gap-1.5">
+          <span id="statEvLost" class="text-lg font-bold font-mono tabular-nums">0.00</span>
+          <span class="text-xs text-[var(--muted-foreground)]">credits</span>
+        </div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2.5">
+        <div class="text-xs text-[var(--muted-foreground)]">Play Efficiency</div>
+        <div class="flex items-baseline gap-1.5">
+          <span id="statEffRtp" class="text-lg font-bold font-mono tabular-nums">—</span>
+          <span id="statGameRtp" class="text-xs text-[var(--muted-foreground)] font-mono">/ 96.87%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Collapsible Paytable -->
+    <div id="paytablePanel" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4">
+      <div class="flex items-center justify-between mb-2">
+        <h2 id="paytableTitle" class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Paytable (5 Coins)</h2>
+        <span class="text-xs text-[var(--muted-foreground)]">Betting 5 credits per hand</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs font-mono tabular-nums border-collapse">
+          <thead>
+            <tr class="border-b border-[var(--card-border)] text-[var(--muted-foreground)]">
+              <th class="text-left py-1 pr-2 font-medium">Hand</th>
+              <th class="text-right py-1 px-2 font-medium">1</th>
+              <th class="text-right py-1 px-2 font-medium">2</th>
+              <th class="text-right py-1 px-2 font-medium">3</th>
+              <th class="text-right py-1 px-2 font-medium">4</th>
+              <th class="text-right py-1 pl-2 font-semibold text-[var(--primary)]">5 (Active)</th>
+            </tr>
+          </thead>
+          <tbody id="paytableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Main Table Area -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-5 space-y-4">
+      <!-- Hand Result Banner -->
+      <div class="flex flex-wrap items-center justify-between gap-2 min-h-[28px]">
+        <div id="handBanner" class="text-sm sm:text-base font-semibold tracking-tight">
+          Click <span class="text-[var(--primary)]">Deal</span> (or press Space) to start
+        </div>
+        <div class="text-xs text-[var(--muted-foreground)] hidden sm:block">
+          Keys: <kbd class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--content)] font-mono">1</kbd>–<kbd class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--content)] font-mono">5</kbd> Hold ·
+          <kbd class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--content)] font-mono">Space</kbd> Deal/Draw ·
+          <kbd class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--content)] font-mono">H</kbd> Hint
+        </div>
+      </div>
+
+      <!-- 5 Cards Felt Table -->
+      <div class="casino-felt rounded-xl border border-emerald-900/80 px-2.5 py-4 sm:px-5 sm:py-6">
+        <div id="cardsRow" class="grid grid-cols-5 gap-2 sm:gap-4">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <div class="flex items-center gap-2">
+          <button id="hintBtn" disabled class="text-xs sm:text-sm px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] disabled:opacity-40 hover:opacity-90 transition font-medium">
+            Hint (H)
+          </button>
+          <button id="clearHoldsBtn" disabled class="text-xs sm:text-sm px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] disabled:opacity-40 hover:opacity-90 transition">
+            Clear Holds
+          </button>
+        </div>
+        <button id="mainActionBtn" class="text-sm sm:text-base px-6 py-2.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-95 transition min-w-[130px]">
+          Deal (5 cr)
+        </button>
+      </div>
+    </div>
+
+    <!-- Coach Feedback Panel -->
+    <div id="feedbackPanel" class="hidden bg-[var(--card)] border rounded-xl p-3 sm:p-4 space-y-3">
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div class="space-y-1">
+          <div id="feedbackHeader" class="text-sm font-semibold flex items-center gap-2"></div>
+          <div id="feedbackSummary" class="text-xs sm:text-sm text-[var(--muted-foreground)]"></div>
+        </div>
+        <div id="warnActions" class="hidden flex items-center gap-2">
+          <button id="useOptimalBtn" class="text-xs px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-95 transition">
+            Use Optimal Hold
+          </button>
+          <button id="drawAnywayBtn" class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:opacity-90 transition">
+            Draw Anyway
+          </button>
+        </div>
+      </div>
+
+      <!-- Top Holds EV Table -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs border-collapse">
+          <thead>
+            <tr class="border-b border-[var(--card-border)] text-[var(--muted-foreground)]">
+              <th class="text-left py-1.5 pr-2 font-medium">Rank</th>
+              <th class="text-left py-1.5 px-2 font-medium">Hold</th>
+              <th class="text-left py-1.5 px-2 font-medium">Strategy Concept</th>
+              <th class="text-right py-1.5 px-2 font-medium">EV (5 cr)</th>
+              <th class="text-right py-1.5 pl-2 font-medium">Diff</th>
+            </tr>
+          </thead>
+          <tbody id="evTableBody" class="font-mono tabular-nums"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Mistake History -->
+    <div id="historyPanel" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Recent Mistakes to Review</h2>
+        <span id="mistakeCountBadge" class="text-xs font-mono text-[var(--muted-foreground)]">0 mistakes</span>
+      </div>
+      <div id="mistakeList" class="divide-y divide-[var(--card-border)] text-xs"></div>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. EXACT PAYTABLES FROM MACHINE #250973
+    // =========================================================================
+    const GAMES = {
+      bp_6_5: {
+        name: '6/5 Bonus Poker',
+        rtp: 96.87,
+        pay: { rf: 800, sf: 50, qA234: 80, q234A234: 40, qA: 80, q234: 40, q5K: 25, fh: 6, fl: 5, st: 4, tk: 3, tp: 2, jb: 1 },
+        rows: [
+          ['Royal Flush', [250, 500, 750, 1000, 4000], 'rf'],
+          ['Straight Flush', [50, 100, 150, 200, 250], 'sf'],
+          ['4 Aces', [80, 160, 240, 320, 400], 'qA'],
+          ['4 2s, 3s, 4s', [40, 80, 120, 160, 200], 'q234'],
+          ['4 5s thru Ks', [25, 50, 75, 100, 125], 'q5K'],
+          ['Full House', [6, 12, 18, 24, 30], 'fh'],
+          ['Flush', [5, 10, 15, 20, 25], 'fl'],
+          ['Straight', [4, 8, 12, 16, 20], 'st'],
+          ['3 of a Kind', [3, 6, 9, 12, 15], 'tk'],
+          ['Two Pair', [2, 4, 6, 8, 10], 'tp'],
+          ['Jacks or Better', [1, 2, 3, 4, 5], 'jb']
+        ]
+      },
+      db_9_6_4: {
+        name: '9/6/4 Double Bonus',
+        rtp: 96.38,
+        pay: { rf: 800, sf: 50, qA234: 160, q234A234: 80, qA: 160, q234: 80, q5K: 50, fh: 9, fl: 6, st: 4, tk: 3, tp: 1, jb: 1 },
+        rows: [
+          ['Royal Flush', [250, 500, 750, 1000, 4000], 'rf'],
+          ['Straight Flush', [50, 100, 150, 200, 250], 'sf'],
+          ['4 Aces', [160, 320, 480, 640, 800], 'qA'],
+          ['4 2s, 3s, 4s', [80, 160, 240, 320, 400], 'q234'],
+          ['4 5s thru Ks', [50, 100, 150, 200, 250], 'q5K'],
+          ['Full House', [9, 18, 27, 36, 45], 'fh'],
+          ['Flush', [6, 12, 18, 24, 30], 'fl'],
+          ['Straight', [4, 8, 12, 16, 20], 'st'],
+          ['3 of a Kind', [3, 6, 9, 12, 15], 'tk'],
+          ['Two Pair', [1, 2, 3, 4, 5], 'tp'],
+          ['Jacks or Better', [1, 2, 3, 4, 5], 'jb']
+        ]
+      },
+      job_7_5: {
+        name: '7/5 Jacks or Better',
+        rtp: 96.15,
+        pay: { rf: 800, sf: 50, qA234: 25, q234A234: 25, qA: 25, q234: 25, q5K: 25, fh: 7, fl: 5, st: 4, tk: 3, tp: 2, jb: 1 },
+        rows: [
+          ['Royal Flush', [250, 500, 750, 1000, 4000], 'rf'],
+          ['Straight Flush', [50, 100, 150, 200, 250], 'sf'],
+          ['4 of a Kind', [25, 50, 75, 100, 125], 'q5K'],
+          ['Full House', [7, 14, 21, 28, 35], 'fh'],
+          ['Flush', [5, 10, 15, 20, 25], 'fl'],
+          ['Straight', [4, 8, 12, 16, 20], 'st'],
+          ['3 of a Kind', [3, 6, 9, 12, 15], 'tk'],
+          ['Two Pair', [2, 4, 6, 8, 10], 'tp'],
+          ['Jacks or Better', [1, 2, 3, 4, 5], 'jb']
+        ]
+      },
+      tdb_8_5: {
+        name: '8/5 Triple Double Bonus',
+        rtp: 95.97,
+        pay: { rf: 800, sf: 50, qA234: 800, q234A234: 400, qA: 160, q234: 80, q5K: 50, fh: 8, fl: 5, st: 4, tk: 2, tp: 1, jb: 1 },
+        rows: [
+          ['Royal Flush', [400, 800, 1200, 1600, 4000], 'rf'],
+          ['4 Aces w/ 2,3,4', [400, 800, 1200, 1600, 4000], 'qA234'],
+          ['4 2s,3s,4s w/ A,2,3,4', [400, 800, 1200, 1600, 2000], 'q234A234'],
+          ['4 Aces', [160, 320, 480, 640, 800], 'qA'],
+          ['4 2s, 3s, 4s', [80, 160, 240, 320, 400], 'q234'],
+          ['4 5s thru Ks', [50, 100, 150, 200, 250], 'q5K'],
+          ['Straight Flush', [50, 100, 150, 200, 250], 'sf'],
+          ['Full House', [8, 16, 24, 32, 40], 'fh'],
+          ['Flush', [5, 10, 15, 20, 25], 'fl'],
+          ['Straight', [4, 8, 12, 16, 20], 'st'],
+          ['3 of a Kind', [2, 4, 6, 8, 10], 'tk'],
+          ['Two Pair', [1, 2, 3, 4, 5], 'tp'],
+          ['Jacks or Better', [1, 2, 3, 4, 5], 'jb']
+        ]
+      },
+      ddb_7_5: {
+        name: '7/5 Double Double Bonus',
+        rtp: 95.71,
+        pay: { rf: 800, sf: 50, qA234: 400, q234A234: 160, qA: 160, q234: 80, q5K: 50, fh: 7, fl: 5, st: 4, tk: 3, tp: 1, jb: 1 },
+        rows: [
+          ['Royal Flush', [250, 500, 750, 1000, 4000], 'rf'],
+          ['Straight Flush', [50, 100, 150, 200, 250], 'sf'],
+          ['4 Aces w/ 2,3,4', [400, 800, 1200, 1600, 2000], 'qA234'],
+          ['4 2s,3s,4s w/ A,2,3,4', [160, 320, 480, 640, 800], 'q234A234'],
+          ['4 Aces', [160, 320, 480, 640, 800], 'qA'],
+          ['4 2s, 3s, 4s', [80, 160, 240, 320, 400], 'q234'],
+          ['4 5s thru Ks', [50, 100, 150, 200, 250], 'q5K'],
+          ['Full House', [7, 14, 21, 28, 35], 'fh'],
+          ['Flush', [5, 10, 15, 20, 25], 'fl'],
+          ['Straight', [4, 8, 12, 16, 20], 'st'],
+          ['3 of a Kind', [3, 6, 9, 12, 15], 'tk'],
+          ['Two Pair', [1, 2, 3, 4, 5], 'tp'],
+          ['Jacks or Better', [1, 2, 3, 4, 5], 'jb']
+        ]
+      }
+    };
+
+    const RANKS = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+    const SUITS = ['♠','♥','♦','♣'];
+    const SUIT_RED = [false, true, true, false];
+
+    const STRAIGHT_WINDOWS = [
+      [12, 0, 1, 2, 3],
+      [0, 1, 2, 3, 4],
+      [1, 2, 3, 4, 5],
+      [2, 3, 4, 5, 6],
+      [3, 4, 5, 6, 7],
+      [4, 5, 6, 7, 8],
+      [5, 6, 7, 8, 9],
+      [6, 7, 8, 9, 10],
+      [7, 8, 9, 10, 11],
+      [8, 9, 10, 11, 12]
+    ];
+
+    const STRAIGHT_MASKS = new Uint8Array(8192);
+    for (let w = 0; w < 10; w++) {
+      let m = 0;
+      for (const r of STRAIGHT_WINDOWS[w]) m |= (1 << r);
+      STRAIGHT_MASKS[m] = w === 9 ? 2 : 1;
+    }
+
+    // =========================================================================
+    // 2. EXACT 32-HOLD EV SOLVER
+    // =========================================================================
+    function quadPay(qRank, kRank, pay) {
+      if (qRank === 12) return (kRank <= 2) ? pay.qA234 : pay.qA;
+      if (qRank <= 2) return (kRank === 12 || kRank <= 2) ? pay.q234A234 : pay.q234;
+      return pay.q5K;
+    }
+
+    function eval5(c0, c1, c2, c3, c4, pay) {
+      const r0 = c0 >> 2, r1 = c1 >> 2, r2 = c2 >> 2, r3 = c3 >> 2, r4 = c4 >> 2;
+      const mask = (1 << r0) | (1 << r1) | (1 << r2) | (1 << r3) | (1 << r4);
+      const sameSuit = ((c0 & 3) === (c1 & 3)) && ((c0 & 3) === (c2 & 3)) && ((c0 & 3) === (c3 & 3)) && ((c0 & 3) === (c4 & 3));
+      const stType = STRAIGHT_MASKS[mask];
+      if (stType) {
+        if (sameSuit) return stType === 2 ? pay.rf : pay.sf;
+        return pay.st;
+      }
+      if (sameSuit) return pay.fl;
+
+      let eq = 0;
+      if (r0 === r1) eq++; if (r0 === r2) eq++; if (r0 === r3) eq++; if (r0 === r4) eq++;
+      if (r1 === r2) eq++; if (r1 === r3) eq++; if (r1 === r4) eq++;
+      if (r2 === r3) eq++; if (r2 === r4) eq++;
+      if (r3 === r4) eq++;
+
+      if (eq === 0) return 0;
+      if (eq === 1) {
+        let pr;
+        if (r0 === r1 || r0 === r2 || r0 === r3 || r0 === r4) pr = r0;
+        else if (r1 === r2 || r1 === r3 || r1 === r4) pr = r1;
+        else if (r2 === r3 || r2 === r4) pr = r2;
+        else pr = r3;
+        return pr >= 9 ? pay.jb : 0;
+      }
+      if (eq === 2) return pay.tp;
+      if (eq === 3) return pay.tk;
+      if (eq === 4) return pay.fh;
+
+      let qRank, kRank;
+      if (r0 === r1) {
+        qRank = r0;
+        if (r2 !== qRank) kRank = r2;
+        else if (r3 !== qRank) kRank = r3;
+        else kRank = r4;
+      } else {
+        if (r0 === r2) { qRank = r0; kRank = r1; }
+        else { qRank = r1; kRank = r0; }
+      }
+      return quadPay(qRank, kRank, pay);
+    }
+
+    function classifyHand(hand, gameKey) {
+      const g = GAMES[gameKey];
+      const pay = g.pay;
+      const [c0, c1, c2, c3, c4] = hand;
+      const r0 = c0 >> 2, r1 = c1 >> 2, r2 = c2 >> 2, r3 = c3 >> 2, r4 = c4 >> 2;
+      const mask = (1 << r0) | (1 << r1) | (1 << r2) | (1 << r3) | (1 << r4);
+      const sameSuit = ((c0 & 3) === (c1 & 3)) && ((c0 & 3) === (c2 & 3)) && ((c0 & 3) === (c3 & 3)) && ((c0 & 3) === (c4 & 3));
+      const stType = STRAIGHT_MASKS[mask];
+      if (stType) {
+        if (sameSuit) return stType === 2
+          ? { key: 'rf', label: 'Royal Flush', credits: pay.rf * 5 }
+          : { key: 'sf', label: 'Straight Flush', credits: pay.sf * 5 };
+        return { key: 'st', label: 'Straight', credits: pay.st * 5 };
+      }
+      if (sameSuit) return { key: 'fl', label: 'Flush', credits: pay.fl * 5 };
+
+      let eq = 0;
+      if (r0 === r1) eq++; if (r0 === r2) eq++; if (r0 === r3) eq++; if (r0 === r4) eq++;
+      if (r1 === r2) eq++; if (r1 === r3) eq++; if (r1 === r4) eq++;
+      if (r2 === r3) eq++; if (r2 === r4) eq++;
+      if (r3 === r4) eq++;
+
+      if (eq === 0) return { key: null, label: 'No Winning Hand', credits: 0 };
+      if (eq === 1) {
+        let pr;
+        if (r0 === r1 || r0 === r2 || r0 === r3 || r0 === r4) pr = r0;
+        else if (r1 === r2 || r1 === r3 || r1 === r4) pr = r1;
+        else if (r2 === r3 || r2 === r4) pr = r2;
+        else pr = r3;
+        return pr >= 9
+          ? { key: 'jb', label: 'Jacks or Better', credits: pay.jb * 5 }
+          : { key: null, label: 'Low Pair (No Payout)', credits: 0 };
+      }
+      if (eq === 2) return { key: 'tp', label: 'Two Pair', credits: pay.tp * 5 };
+      if (eq === 3) return { key: 'tk', label: '3 of a Kind', credits: pay.tk * 5 };
+      if (eq === 4) return { key: 'fh', label: 'Full House', credits: pay.fh * 5 };
+
+      let qRank, kRank;
+      if (r0 === r1) {
+        qRank = r0;
+        if (r2 !== qRank) kRank = r2;
+        else if (r3 !== qRank) kRank = r3;
+        else kRank = r4;
+      } else {
+        if (r0 === r2) { qRank = r0; kRank = r1; }
+        else { qRank = r1; kRank = r0; }
+      }
+      const p = quadPay(qRank, kRank, pay);
+      if (gameKey === 'job_7_5') return { key: 'q5K', label: '4 of a Kind', credits: p * 5 };
+      if (qRank === 12) {
+        if (kRank <= 2 && (gameKey === 'ddb_7_5' || gameKey === 'tdb_8_5'))
+          return { key: 'qA234', label: '4 Aces w/ 2,3,4', credits: p * 5 };
+        return { key: 'qA', label: '4 Aces', credits: p * 5 };
+      }
+      if (qRank <= 2) {
+        if ((kRank === 12 || kRank <= 2) && (gameKey === 'ddb_7_5' || gameKey === 'tdb_8_5'))
+          return { key: 'q234A234', label: '4 2s,3s,4s w/ A,2,3,4', credits: p * 5 };
+        return { key: 'q234', label: '4 2s, 3s, 4s', credits: p * 5 };
+      }
+      return { key: 'q5K', label: '4 5s thru Ks', credits: p * 5 };
+    }
+
+    function choose2(n) { return n >= 2 ? (n * (n - 1)) / 2 : 0; }
+    function choose3(n) { return n >= 3 ? (n * (n - 1) * (n - 2)) / 6 : 0; }
+    function choose4(n) { return n >= 4 ? (n * (n - 1) * (n - 2) * (n - 3)) / 24 : 0; }
+    function choose5(n) { return n >= 5 ? (n * (n - 1) * (n - 2) * (n - 3) * (n - 4)) / 120 : 0; }
+
+    function solveKeep0(remRank, remSuit, inDeck, pay) {
+      let rf = 0, sf = 0;
+      for (let s = 0; s < 4; s++) {
+        for (let w = 0; w < 10; w++) {
+          const win = STRAIGHT_WINDOWS[w];
+          if (inDeck[(win[0]<<2)|s] && inDeck[(win[1]<<2)|s] && inDeck[(win[2]<<2)|s] && inDeck[(win[3]<<2)|s] && inDeck[(win[4]<<2)|s]) {
+            if (w === 9) rf++; else sf++;
+          }
+        }
+      }
+      let fl = 0;
+      for (let s = 0; s < 4; s++) fl += choose5(remSuit[s]);
+      fl -= (rf + sf);
+
+      let st = 0;
+      for (let w = 0; w < 10; w++) {
+        const win = STRAIGHT_WINDOWS[w];
+        st += remRank[win[0]] * remRank[win[1]] * remRank[win[2]] * remRank[win[3]] * remRank[win[4]];
+      }
+      st -= (rf + sf);
+
+      let quadSum = 0;
+      for (let q = 0; q < 13; q++) {
+        if (remRank[q] === 4) {
+          for (let k = 0; k < 13; k++) if (k !== q && remRank[k] > 0) quadSum += remRank[k] * quadPay(q, k, pay);
+        }
+      }
+
+      let fh = 0;
+      for (let t = 0; t < 13; t++) {
+        const c3 = choose3(remRank[t]);
+        if (!c3) continue;
+        for (let p = 0; p < 13; p++) if (p !== t) fh += c3 * choose2(remRank[p]);
+      }
+
+      let tk = 0;
+      for (let t = 0; t < 13; t++) {
+        const c3 = choose3(remRank[t]);
+        if (!c3) continue;
+        let s1 = 0, s2 = 0;
+        for (let r = 0; r < 13; r++) if (r !== t) { const v = remRank[r]; s1 += v; s2 += v * v; }
+        tk += c3 * ((s1 * s1 - s2) / 2);
+      }
+
+      let tp = 0;
+      for (let p1 = 0; p1 < 13; p1++) {
+        const c1 = choose2(remRank[p1]);
+        if (!c1) continue;
+        for (let p2 = p1 + 1; p2 < 13; p2++) {
+          const c2 = choose2(remRank[p2]);
+          if (c2) tp += c1 * c2 * (47 - remRank[p1] - remRank[p2]);
+        }
+      }
+
+      let jb = 0;
+      for (let p = 9; p < 13; p++) {
+        const cp = choose2(remRank[p]);
+        if (!cp) continue;
+        let s1 = 0, s2 = 0, s3 = 0;
+        for (let r = 0; r < 13; r++) if (r !== p) { const v = remRank[r]; s1 += v; s2 += v * v; s3 += v * v * v; }
+        jb += cp * ((s1 * s1 * s1 - 3 * s1 * s2 + 2 * s3) / 6);
+      }
+
+      return (rf * pay.rf + sf * pay.sf + quadSum + fh * pay.fh + fl * pay.fl + st * pay.st + tk * pay.tk + tp * pay.tp + jb * pay.jb) / 1533939;
+    }
+
+    function solveKeep1(c0, remRank, remSuit, inDeck, pay) {
+      const r0 = c0 >> 2, s0 = c0 & 3;
+      let rf = 0, sf = 0;
+      for (let w = 0; w < 10; w++) {
+        const win = STRAIGHT_WINDOWS[w];
+        let hasR0 = false, ok = true;
+        for (let i = 0; i < 5; i++) {
+          const r = win[i];
+          if (r === r0) hasR0 = true;
+          else if (!inDeck[(r << 2) | s0]) { ok = false; break; }
+        }
+        if (hasR0 && ok) { if (w === 9) rf++; else sf++; }
+      }
+
+      let fl = choose4(remSuit[s0]) - rf - sf;
+
+      let st = 0;
+      for (let w = 0; w < 10; w++) {
+        const win = STRAIGHT_WINDOWS[w];
+        let hasR0 = false, prod = 1;
+        for (let i = 0; i < 5; i++) {
+          const r = win[i];
+          if (r === r0) hasR0 = true;
+          else prod *= remRank[r];
+        }
+        if (hasR0) st += prod;
+      }
+      st -= (rf + sf);
+
+      let quadSum = 0;
+      if (remRank[r0] === 3) {
+        for (let k = 0; k < 13; k++) if (k !== r0 && remRank[k] > 0) quadSum += remRank[k] * quadPay(r0, k, pay);
+      }
+      for (let q = 0; q < 13; q++) if (q !== r0 && remRank[q] === 4) quadSum += quadPay(q, r0, pay);
+
+      let fh = 0;
+      const c2r0 = choose2(remRank[r0]);
+      if (c2r0) for (let p = 0; p < 13; p++) if (p !== r0) fh += c2r0 * choose2(remRank[p]);
+      if (remRank[r0] >= 1) for (let t = 0; t < 13; t++) if (t !== r0) fh += choose3(remRank[t]) * remRank[r0];
+
+      let tk = 0;
+      if (c2r0) {
+        let s1 = 0, s2 = 0;
+        for (let r = 0; r < 13; r++) if (r !== r0) { const v = remRank[r]; s1 += v; s2 += v * v; }
+        tk += c2r0 * ((s1 * s1 - s2) / 2);
+      }
+      for (let t = 0; t < 13; t++) {
+        if (t === r0) continue;
+        const c3 = choose3(remRank[t]);
+        if (c3) tk += c3 * (47 - remRank[t] - remRank[r0]);
+      }
+
+      let tp = 0;
+      if (remRank[r0] >= 1) {
+        for (let p = 0; p < 13; p++) {
+          if (p === r0) continue;
+          const cp = choose2(remRank[p]);
+          if (cp) tp += remRank[r0] * cp * (47 - remRank[r0] - remRank[p]);
+        }
+      }
+      for (let p1 = 0; p1 < 13; p1++) {
+        if (p1 === r0) continue;
+        const c1 = choose2(remRank[p1]);
+        if (!c1) continue;
+        for (let p2 = p1 + 1; p2 < 13; p2++) if (p2 !== r0) tp += c1 * choose2(remRank[p2]);
+      }
+
+      let jb = 0;
+      if (r0 >= 9 && remRank[r0] >= 1) {
+        let s1 = 0, s2 = 0, s3 = 0;
+        for (let r = 0; r < 13; r++) if (r !== r0) { const v = remRank[r]; s1 += v; s2 += v * v; s3 += v * v * v; }
+        jb += remRank[r0] * ((s1 * s1 * s1 - 3 * s1 * s2 + 2 * s3) / 6);
+      }
+      for (let p = 9; p < 13; p++) {
+        if (p === r0) continue;
+        const cp = choose2(remRank[p]);
+        if (!cp) continue;
+        let s1 = 0, s2 = 0;
+        for (let r = 0; r < 13; r++) if (r !== p && r !== r0) { const v = remRank[r]; s1 += v; s2 += v * v; }
+        jb += cp * ((s1 * s1 - s2) / 2);
+      }
+
+      return (rf * pay.rf + sf * pay.sf + quadSum + fh * pay.fh + fl * pay.fl + st * pay.st + tk * pay.tk + tp * pay.tp + jb * pay.jb) / 178365;
+    }
+
+    function solveAll32(hand, pay) {
+      const inDeck = new Uint8Array(52).fill(1);
+      for (let i = 0; i < 5; i++) inDeck[hand[i]] = 0;
+      const deck = new Uint8Array(47);
+      const remRank = new Uint8Array(13);
+      const remSuit = new Uint8Array(4);
+      let di = 0;
+      for (let c = 0; c < 52; c++) {
+        if (inDeck[c]) {
+          deck[di++] = c;
+          remRank[c >> 2]++;
+          remSuit[c & 3]++;
+        }
+      }
+
+      const evs = new Float64Array(32);
+      evs[0] = solveKeep0(remRank, remSuit, inDeck, pay);
+
+      for (let mask = 1; mask < 32; mask++) {
+        const kept = [];
+        for (let i = 0; i < 5; i++) if (mask & (1 << i)) kept.push(hand[i]);
+        const k = kept.length;
+        if (k === 1) {
+          evs[mask] = solveKeep1(kept[0], remRank, remSuit, inDeck, pay);
+        } else if (k === 5) {
+          evs[mask] = eval5(kept[0], kept[1], kept[2], kept[3], kept[4], pay);
+        } else if (k === 4) {
+          let sum = 0;
+          const a = kept[0], b = kept[1], c = kept[2], d = kept[3];
+          for (let i = 0; i < 47; i++) sum += eval5(a, b, c, d, deck[i], pay);
+          evs[mask] = sum / 47;
+        } else if (k === 3) {
+          let sum = 0;
+          const a = kept[0], b = kept[1], c = kept[2];
+          for (let i = 0; i < 47; i++) {
+            const d1 = deck[i];
+            for (let j = i + 1; j < 47; j++) sum += eval5(a, b, c, d1, deck[j], pay);
+          }
+          evs[mask] = sum / 1081;
+        } else if (k === 2) {
+          let sum = 0;
+          const a = kept[0], b = kept[1];
+          for (let i = 0; i < 47; i++) {
+            const d1 = deck[i];
+            for (let j = i + 1; j < 47; j++) {
+              const d2 = deck[j];
+              for (let l = j + 1; l < 47; l++) sum += eval5(a, b, d1, d2, deck[l], pay);
+            }
+          }
+          evs[mask] = sum / 16215;
+        }
+      }
+      return evs;
+    }
+
+    // =========================================================================
+    // 3. HUMAN-READABLE STRATEGY CONCEPT LABELER
+    // =========================================================================
+    function formatCard(c) {
+      return RANKS[c >> 2] + SUITS[c & 3];
+    }
+
+    function formatCardHtml(c) {
+      const r = RANKS[c >> 2], s = SUITS[c & 3];
+      const cls = SUIT_RED[c & 3] ? 'text-red-500 font-semibold' : 'font-semibold';
+      return `<span class="${cls}">${r}${s}</span>`;
+    }
+
+    function describeHold(hand, mask, gameKey) {
+      const kept = [];
+      for (let i = 0; i < 5; i++) if (mask & (1 << i)) kept.push(hand[i]);
+      const k = kept.length;
+      if (k === 0) return 'Discard All 5 (Draw 5)';
+      if (k === 5) {
+        const res = classifyHand(hand, gameKey);
+        return res.credits > 0 ? `Pat ${res.label}` : 'Keep All 5 (Pat Nothing)';
+      }
+
+      const ranks = kept.map(c => c >> 2);
+      const suits = kept.map(c => c & 3);
+      const sameSuit = suits.every(s => s === suits[0]);
+      const rankCounts = {};
+      for (const r of ranks) rankCounts[r] = (rankCounts[r] || 0) + 1;
+      const counts = Object.values(rankCounts).sort((a, b) => b - a);
+      const distinctRanks = Object.keys(rankCounts).map(Number).sort((a, b) => a - b);
+
+      // Check royal / straight flush draws
+      const allRoyal = ranks.every(r => r >= 8);
+      if (sameSuit && distinctRanks.length === k && allRoyal && k >= 2) {
+        return `${k} to a Royal Flush`;
+      }
+
+      // Check if distinct ranks fit inside a 5-card straight window
+      function fitsStraight(rList) {
+        let windows = 0;
+        for (let w = 0; w < 10; w++) {
+          const win = STRAIGHT_WINDOWS[w];
+          if (rList.every(r => win.includes(r))) windows++;
+        }
+        return windows;
+      }
+
+      if (k === 4) {
+        if (counts[0] === 4) return `4 of a Kind (${RANKS[distinctRanks[0]]}s)`;
+        if (counts[0] === 2 && counts[1] === 2) return 'Two Pair';
+        if (counts[0] === 3) {
+          const tripR = Number(Object.keys(rankCounts).find(r => rankCounts[r] === 3));
+          const kickR = Number(Object.keys(rankCounts).find(r => rankCounts[r] === 1));
+          return `Trips (${RANKS[tripR]}s) + ${RANKS[kickR]} Kicker`;
+        }
+        const sw = distinctRanks.length === 4 ? fitsStraight(distinctRanks) : 0;
+        if (sameSuit && sw > 0) return '4 to a Straight Flush';
+        if (sameSuit) return '4 to a Flush';
+        if (sw === 2) return '4 to an Open-Ended Straight';
+        if (sw === 1) return '4 to an Inside Straight';
+        return 'Keep 4 Cards';
+      }
+
+      if (k === 3) {
+        if (counts[0] === 3) return `3 of a Kind (${RANKS[distinctRanks[0]]}s)`;
+        const sw = distinctRanks.length === 3 ? fitsStraight(distinctRanks) : 0;
+        if (sameSuit && sw > 0) return '3 to a Straight Flush';
+        if (sameSuit) return '3 to a Flush';
+        if (ranks.every(r => r >= 9) && distinctRanks.length === 3) return '3 High Cards (Unsuited)';
+        if (sw > 0) return '3 to a Straight';
+        if (counts[0] === 2) return 'Pair + Kicker';
+        return 'Keep 3 Cards';
+      }
+
+      if (k === 2) {
+        if (counts[0] === 2) {
+          const r = distinctRanks[0];
+          return r >= 9 ? `High Pair (${RANKS[r]}s)` : `Low Pair (${RANKS[r]}s)`;
+        }
+        if (sameSuit) {
+          if (ranks.every(r => r >= 9)) return '2 Suited High Cards';
+          if (fitsStraight(distinctRanks) > 0) return '2 Suited Connected';
+          return '2 Suited Cards';
+        }
+        if (ranks.every(r => r >= 9)) return '2 Unsuited High Cards';
+        return 'Keep 2 Cards';
+      }
+
+      if (k === 1) {
+        const r = ranks[0];
+        return r >= 9 ? `Single High Card (${RANKS[r]})` : `Single Low Card (${RANKS[r]})`;
+      }
+      return 'Custom Hold';
+    }
+
+    // =========================================================================
+    // 4. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      gameKey: 'bp_6_5',
+      feedbackMode: 'warn',
+      dealMode: 'random',
+      phase: 'idle', // 'idle' | 'dealt' | 'warn' | 'drawn'
+      hand: [null, null, null, null, null],
+      deck: [],
+      holds: [false, false, false, false, false],
+      evs: null, // Float64Array(32) for current dealt hand (in 1-coin units; multiply by 5 for 5-coin EV)
+      bestMask: 0,
+      bestEv: 0,
+      hintUsed: false,
+      credits: 500,
+      handsPlayed: 0,
+      optimalHands: 0,
+      totalOptimalEv: 0, // in 5-coin credits
+      totalUserEv: 0,    // in 5-coin credits
+      mistakes: [],      // newest first
+      winningKey: null,
+      showPaytable: false
+    };
+
+    // DOM refs
+    const $ = id => document.getElementById(id);
+
+    function shuffledDeck() {
+      const d = Array.from({ length: 52 }, (_, i) => i);
+      for (let i = d.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [d[i], d[j]] = [d[j], d[i]];
+      }
+      return d;
+    }
+
+    function getMaskFromHolds(holds) {
+      let m = 0;
+      for (let i = 0; i < 5; i++) if (holds[i]) m |= (1 << i);
+      return m;
+    }
+
+    function setHoldsFromMask(mask) {
+      for (let i = 0; i < 5; i++) state.holds[i] = Boolean(mask & (1 << i));
+    }
+
+    function getRankedHolds(evs) {
+      const arr = [];
+      for (let m = 0; m < 32; m++) arr.push({ mask: m, ev5: evs[m] * 5 });
+      arr.sort((a, b) => b.ev5 - a.ev5);
+      return arr;
+    }
+
+    function dealNewHand() {
+      const pay = GAMES[state.gameKey].pay;
+      let chosenDeck, chosenHand, chosenEvs, ranked;
+
+      if (state.dealMode === 'tricky') {
+        // Sample up to 35 random hands to find a genuinely interesting close decision
+        let bestCandidate = null;
+        for (let attempt = 0; attempt < 35; attempt++) {
+          const d = shuffledDeck();
+          const h = d.slice(0, 5);
+          const evs = solveAll32(h, pay);
+          const r = getRankedHolds(evs);
+          const best = r[0];
+          // Find the first meaningfully different hold (diff > 0.005 so ties don't fool us)
+          const second = r.find(x => (best.ev5 - x.ev5) > 0.005) || r[1];
+          const gap = best.ev5 - second.ev5;
+          // Tricky: not a trivial discard-all or pat-5, and 2nd best is within 0.02..0.45 credits
+          if (best.mask !== 0 && best.mask !== 31 && gap >= 0.02 && gap <= 0.45) {
+            chosenDeck = d; chosenHand = h; chosenEvs = evs; ranked = r;
+            break;
+          }
+          if (!bestCandidate || (gap >= 0.01 && gap < bestCandidate.gap)) {
+            bestCandidate = { d, h, evs, r, gap };
+          }
+        }
+        if (!chosenHand) {
+          chosenDeck = bestCandidate.d;
+          chosenHand = bestCandidate.h;
+          chosenEvs = bestCandidate.evs;
+          ranked = bestCandidate.r;
+        }
+      } else {
+        chosenDeck = shuffledDeck();
+        chosenHand = chosenDeck.slice(0, 5);
+        chosenEvs = solveAll32(chosenHand, pay);
+        ranked = getRankedHolds(chosenEvs);
+      }
+
+      state.deck = chosenDeck.slice(5);
+      state.hand = chosenHand;
+      state.evs = chosenEvs;
+      state.bestMask = ranked[0].mask;
+      state.bestEv = ranked[0].ev5;
+      state.holds = [false, false, false, false, false];
+      state.hintUsed = false;
+      state.winningKey = null;
+      state.credits -= 5;
+      state.phase = 'dealt';
+
+      $('statLastWin').textContent = '';
+      $('feedbackPanel').classList.add('hidden');
+      $('warnActions').classList.add('hidden');
+
+      const dealtEval = classifyHand(state.hand, state.gameKey);
+      if (dealtEval.credits > 0) {
+        $('handBanner').innerHTML = `Dealt: <span class="text-[var(--primary)]">${dealtEval.label}</span> — Select cards to hold, then Draw`;
+      } else {
+        $('handBanner').textContent = 'Select cards to hold, then click Draw';
+      }
+
+      renderAll();
+    }
+
+    function attemptDraw(forceDraw = false) {
+      if (state.phase !== 'dealt' && state.phase !== 'warn') return;
+
+      const userMask = getMaskFromHolds(state.holds);
+      const userEv = state.evs[userMask] * 5;
+      const diff = state.bestEv - userEv;
+      const isOptimal = diff < 0.0005;
+
+      // In warn mode, pause if suboptimal and not forced
+      if (!isOptimal && state.feedbackMode === 'warn' && !forceDraw && state.phase === 'dealt') {
+        state.phase = 'warn';
+        renderFeedback(userMask, userEv, true);
+        renderCards(true);
+        return;
+      }
+
+      // Record stats (only once per hand)
+      state.handsPlayed++;
+      state.totalOptimalEv += state.bestEv;
+      state.totalUserEv += userEv;
+      if (isOptimal && !state.hintUsed) {
+        state.optimalHands++;
+      }
+      if (!isOptimal) {
+        state.mistakes.unshift({
+          gameName: GAMES[state.gameKey].name,
+          dealt: [...state.hand],
+          userMask,
+          bestMask: state.bestMask,
+          diff,
+          userDesc: describeHold(state.hand, userMask, state.gameKey),
+          bestDesc: describeHold(state.hand, state.bestMask, state.gameKey)
+        });
+        if (state.mistakes.length > 15) state.mistakes.pop();
+      }
+
+      // Perform draw
+      let deckIdx = 0;
+      const dealtCopy = [...state.hand];
+      for (let i = 0; i < 5; i++) {
+        if (!state.holds[i]) {
+          state.hand[i] = state.deck[deckIdx++];
+        }
+      }
+
+      const result = classifyHand(state.hand, state.gameKey);
+      state.winningKey = result.key;
+      state.credits += result.credits;
+      state.phase = 'drawn';
+
+      if (result.credits > 0) {
+        $('handBanner').innerHTML = `<span class="text-[var(--success)]">${result.label}!</span> Won <span class="font-mono">+${result.credits}</span> credits`;
+        $('statLastWin').textContent = `+${result.credits}`;
+      } else {
+        $('handBanner').innerHTML = `<span class="text-[var(--muted-foreground)]">${result.label}</span> — Click Deal for next hand`;
+        $('statLastWin').textContent = '';
+      }
+
+      // Show feedback using the dealt hand
+      renderFeedback(userMask, userEv, false, dealtCopy);
+      renderAll();
+    }
+
+    function applyOptimalAndDraw() {
+      if (state.phase !== 'warn') return;
+      // Record that the user originally made a mistake before switching, so stats stay honest
+      const originalMask = getMaskFromHolds(state.holds);
+      const originalEv = state.evs[originalMask] * 5;
+      const diff = state.bestEv - originalEv;
+      state.mistakes.unshift({
+        gameName: GAMES[state.gameKey].name,
+        dealt: [...state.hand],
+        userMask: originalMask,
+        bestMask: state.bestMask,
+        diff,
+        userDesc: describeHold(state.hand, originalMask, state.gameKey),
+        bestDesc: describeHold(state.hand, state.bestMask, state.gameKey)
+      });
+      if (state.mistakes.length > 15) state.mistakes.pop();
+
+      state.handsPlayed++;
+      state.totalOptimalEv += state.bestEv;
+      state.totalUserEv += originalEv;
+
+      // Switch holds to optimal and complete the draw
+      setHoldsFromMask(state.bestMask);
+      let deckIdx = 0;
+      const dealtCopy = [...state.hand];
+      for (let i = 0; i < 5; i++) {
+        if (!state.holds[i]) state.hand[i] = state.deck[deckIdx++];
+      }
+      const result = classifyHand(state.hand, state.gameKey);
+      state.winningKey = result.key;
+      state.credits += result.credits;
+      state.phase = 'drawn';
+
+      if (result.credits > 0) {
+        $('handBanner').innerHTML = `<span class="text-[var(--success)]">${result.label}!</span> Won <span class="font-mono">+${result.credits}</span> credits (using optimal hold)`;
+        $('statLastWin').textContent = `+${result.credits}`;
+      } else {
+        $('handBanner').innerHTML = `<span class="text-[var(--muted-foreground)]">${result.label}</span> (drew with optimal hold)`;
+        $('statLastWin').textContent = '';
+      }
+
+      renderFeedback(originalMask, originalEv, false, dealtCopy, true);
+      renderAll();
+    }
+
+    function showHint() {
+      if (state.phase !== 'dealt') return;
+      state.hintUsed = true;
+      setHoldsFromMask(state.bestMask);
+      renderCards(true);
+      const bestDesc = describeHold(state.hand, state.bestMask, state.gameKey);
+      $('handBanner').innerHTML = `Hint applied: <span class="text-[var(--success)]">${bestDesc}</span> (EV: ${state.bestEv.toFixed(2)} cr)`;
+    }
+
+    // =========================================================================
+    // 5. AUTHENTIC CASINO CARD SVG RENDERING & UI
+    // =========================================================================
+    // Standard casino pip coordinates inside viewBox 0 0 100 140 (center area x: 26..74, y: 24..116)
+    // Each entry: [x, y, inverted]
+    const PIP_LAYOUTS = {
+      0: [[50, 32, false], [50, 108, true]], // 2
+      1: [[50, 30, false], [50, 70, false], [50, 110, true]], // 3
+      2: [[33, 32, false], [67, 32, false], [33, 108, true], [67, 108, true]], // 4
+      3: [[33, 32, false], [67, 32, false], [50, 70, false], [33, 108, true], [67, 108, true]], // 5
+      4: [[33, 30, false], [67, 30, false], [33, 70, false], [67, 70, false], [33, 110, true], [67, 110, true]], // 6
+      5: [[33, 30, false], [67, 30, false], [50, 50, false], [33, 70, false], [67, 70, false], [33, 110, true], [67, 110, true]], // 7
+      6: [[33, 30, false], [67, 30, false], [50, 50, false], [33, 70, false], [67, 70, false], [50, 90, true], [33, 110, true], [67, 110, true]], // 8
+      7: [[33, 28, false], [67, 28, false], [33, 56, false], [67, 56, false], [50, 70, false], [33, 84, true], [67, 84, true], [33, 112, true], [67, 112, true]], // 9
+      8: [[33, 27, false], [67, 27, false], [50, 42, false], [33, 56, false], [67, 56, false], [33, 84, true], [67, 84, true], [50, 98, true], [33, 113, true], [67, 113, true]] // 10
+    };
+
+    function suitPath(suitIdx) {
+      // Drawn centered at (0,0) inside roughly [-10, 10] x [-11, 11]
+      if (suitIdx === 0) {
+        // Spade
+        return 'M0,-11 C4,-5 10,-1 10,4 C10,7.5 7,9.5 4.2,9.5 C2.5,9.5 1.3,8.7 0.7,7.6 L2.8,11 L-2.8,11 L-0.7,7.6 C-1.3,8.7 -2.5,9.5 -4.2,9.5 C-7,9.5 -10,7.5 -10,4 C-10,-1 -4,-5 0,-11 Z';
+      }
+      if (suitIdx === 1) {
+        // Heart
+        return 'M0,11 C-3.5,6.5 -10,2 -10,-3.5 C-10,-7.5 -7,-10 -3.8,-10 C-1.8,-10 -0.4,-8.8 0,-7.2 C0.4,-8.8 1.8,-10 3.8,-10 C7,-10 10,-7.5 10,-3.5 C10,2 3.5,6.5 0,11 Z';
+      }
+      if (suitIdx === 2) {
+        // Diamond
+        return 'M0,-11.5 C2.2,-6.5 6,-2.5 9.5,0 C6,2.5 2.2,6.5 0,11.5 C-2.2,6.5 -6,2.5 -9.5,0 C-6,-2.5 -2.2,-6.5 0,-11.5 Z';
+      }
+      // Club
+      return 'M0,-10.5 C2.8,-10.5 4.8,-8.5 4.8,-5.8 C4.8,-4.5 4.2,-3.3 3.3,-2.5 C4,-2.9 4.8,-3.1 5.7,-3.1 C8.3,-3.1 10.2,-1.1 10.2,1.5 C10.2,4.1 8.3,6 5.7,6 C3.7,6 2.1,4.8 1.4,3.1 L3,10.5 L-3,10.5 L-1.4,3.1 C-2.1,4.8 -3.7,6 -5.7,6 C-8.3,6 -10.2,4.1 -10.2,1.5 C-10.2,-1.1 -8.3,-3.1 -5.7,-3.1 C-4.8,-3.1 -4,-2.9 -3.3,-2.5 C-4.2,-3.3 -4.8,-4.5 -4.8,-5.8 C-4.8,-8.5 -2.8,-10.5 0,-10.5 Z';
+    }
+
+    function buildCasinoCardSvg(card) {
+      const rankIdx = card >> 2;
+      const suitIdx = card & 3;
+      const rank = RANKS[rankIdx];
+      const fill = SUIT_RED[suitIdx] ? '#c81e1e' : '#141820';
+      const pathD = suitPath(suitIdx);
+
+      // Corner indices (top-left & rotated bottom-right)
+      const rankFontSize = rank === '10' ? 16 : 18;
+      const rankLetterSpacing = rank === '10' ? '-1.5' : '0';
+      const cornerIndex = `
+        <g fill="${fill}">
+          <text x="12.5" y="21" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="${rankFontSize}" letter-spacing="${rankLetterSpacing}">${rank}</text>
+          <path d="${pathD}" transform="translate(12.5, 31.5) scale(0.54)" />
+        </g>
+        <g fill="${fill}" transform="rotate(180 50 70)">
+          <text x="12.5" y="21" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="${rankFontSize}" letter-spacing="${rankLetterSpacing}">${rank}</text>
+          <path d="${pathD}" transform="translate(12.5, 31.5) scale(0.54)" />
+        </g>
+      `;
+
+      let centerArt = '';
+      if (rankIdx <= 8) {
+        // Number cards 2-10: traditional casino pip grid
+        const pips = PIP_LAYOUTS[rankIdx];
+        const scale = rankIdx >= 7 ? 0.84 : 0.94;
+        centerArt = pips.map(([x, y, inv]) =>
+          `<path d="${pathD}" fill="${fill}" transform="translate(${x}, ${y}) ${inv ? 'rotate(180)' : ''} scale(${scale})" />`
+        ).join('');
+      } else if (rankIdx === 12) {
+        // Ace
+        if (suitIdx === 0) {
+          // Ornate Casino Ace of Spades
+          centerArt = `
+            <circle cx="50" cy="70" r="24" fill="none" stroke="#d4af37" stroke-width="1.2" stroke-dasharray="2.5 2" opacity="0.85" />
+            <path d="${pathD}" fill="#141820" transform="translate(50, 70) scale(2.15)" />
+            <path d="${pathD}" fill="#d4af37" transform="translate(50, 70) scale(0.65)" />
+          `;
+        } else {
+          centerArt = `<path d="${pathD}" fill="${fill}" transform="translate(50, 70) scale(2.0)" />`;
+        }
+      } else {
+        // Court cards: Jack (9), Queen (10), King (11)
+        const tint = SUIT_RED[suitIdx] ? '#fef2f2' : '#f1f5f9';
+        const accent = SUIT_RED[suitIdx] ? '#991b1b' : '#1e293b';
+        const gold = '#c89d2b';
+        const title = rankIdx === 11 ? 'KING' : (rankIdx === 10 ? 'QUEEN' : 'JACK');
+        const crownSvg = rankIdx === 11
+          // King's Imperial Crown
+          ? `<path d="M35,58 L38,44 L45,51 L50,41 L55,51 L62,44 L65,58 Z" fill="${gold}" stroke="${accent}" stroke-width="1.2" stroke-linejoin="round" />
+             <rect x="35" y="58" width="30" height="4.5" rx="1.5" fill="${accent}" />
+             <circle cx="50" cy="39.5" r="2" fill="${fill}" />
+             <circle cx="38" cy="42.5" r="1.6" fill="${fill}" />
+             <circle cx="62" cy="42.5" r="1.6" fill="${fill}" />`
+          : (rankIdx === 10
+            // Queen's Coronet
+            ? `<path d="M37,59 L40,46 L46,53 L50,43 L54,53 L60,46 L63,59 Z" fill="${gold}" stroke="${accent}" stroke-width="1.2" stroke-linejoin="round" />
+               <circle cx="50" cy="41.5" r="2.2" fill="${fill}" />
+               <circle cx="40" cy="44.5" r="1.5" fill="${gold}" />
+               <circle cx="60" cy="44.5" r="1.5" fill="${gold}" />
+               <path d="M37,59 Q50,63 63,59" fill="none" stroke="${accent}" stroke-width="2" />`
+            // Jack's Knight Crest / Shield
+            : `<path d="M40,44 L60,44 L60,54 C60,60 50,64 50,64 C50,64 40,60 40,54 Z" fill="${gold}" stroke="${accent}" stroke-width="1.3" />
+               <path d="M50,44 L50,63 M40,52 L60,52" stroke="${accent}" stroke-width="1" opacity="0.55" />`);
+
+        centerArt = `
+          <rect x="23" y="21" width="54" height="98" rx="4" fill="${tint}" stroke="${gold}" stroke-width="1.6" />
+          <rect x="26" y="24" width="48" height="92" rx="2.5" fill="none" stroke="${accent}" stroke-width="0.6" opacity="0.35" />
+          <path d="M26,70 L74,70" stroke="${gold}" stroke-width="0.8" stroke-dasharray="3 2" opacity="0.6" />
+          ${crownSvg}
+          <path d="${pathD}" fill="${fill}" transform="translate(50, 84) scale(1.15)" />
+          <path d="${pathD}" fill="${fill}" transform="translate(32, 32) scale(0.42)" opacity="0.85" />
+          <path d="${pathD}" fill="${fill}" transform="translate(68, 108) rotate(180) scale(0.42)" opacity="0.85" />
+          <text x="50" y="109" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="7.5" letter-spacing="1.4" fill="${accent}" opacity="0.85">${title}</text>
+        `;
+      }
+
+      return `
+        <svg viewBox="0 0 100 140" class="w-full h-full block" aria-label="${rank}${SUITS[suitIdx]}">
+          ${cornerIndex}
+          ${centerArt}
+        </svg>
+      `;
+    }
+
+    function renderCards(highlightOptimal = false) {
+      const container = $('cardsRow');
+      container.innerHTML = '';
+
+      for (let i = 0; i < 5; i++) {
+        const card = state.hand[i];
+        const held = state.holds[i];
+        const isOptCard = highlightOptimal && state.evs && Boolean(state.bestMask & (1 << i));
+        const isMissedOpt = highlightOptimal && state.phase === 'warn' && isOptCard && !held;
+
+        const wrap = document.createElement('div');
+        wrap.className = 'flex flex-col items-center gap-1.5';
+
+        // Classic Casino HELD banner
+        const badge = document.createElement('div');
+        badge.className = 'h-5 flex items-center justify-center';
+        if (held) {
+          badge.innerHTML = `<span class="held-stamp px-2 py-0.5 rounded text-[11px] font-extrabold leading-none">HELD</span>`;
+        } else if (isMissedOpt) {
+          badge.innerHTML = `<span class="hold-suggest-stamp px-2 py-0.5 rounded text-[11px] font-bold leading-none">HOLD</span>`;
+        }
+
+        // Card button
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const clickable = state.phase === 'dealt' || state.phase === 'warn';
+        btn.disabled = !clickable;
+
+        if (card === null) {
+          btn.className = 'playing-card card-back-outer w-full aspect-[5/7] rounded-lg sm:rounded-xl border border-neutral-300';
+          btn.innerHTML = `<div class="card-back-inner"></div>`;
+        } else {
+          let ringCls = held ? 'is-held border-yellow-400' : 'border-stone-300';
+          if (isMissedOpt) ringCls = 'is-mistake-miss border-amber-500';
+          else if (highlightOptimal && state.hintUsed && isOptCard) ringCls = 'is-held is-optimal-hint border-emerald-500';
+
+          btn.className = `playing-card card-face ${ringCls} w-full aspect-[5/7] rounded-lg sm:rounded-xl border ${clickable ? 'cursor-pointer' : 'cursor-default'} p-0`;
+          btn.innerHTML = buildCasinoCardSvg(card);
+          if (clickable) {
+            btn.addEventListener('click', () => {
+              state.holds[i] = !state.holds[i];
+              if (state.phase === 'warn') state.phase = 'dealt';
+              renderCards();
+            });
+          }
+        }
+
+        const keyNum = document.createElement('div');
+        keyNum.className = 'text-xs font-mono text-emerald-100/80';
+        keyNum.textContent = String(i + 1);
+
+        wrap.appendChild(badge);
+        wrap.appendChild(btn);
+        wrap.appendChild(keyNum);
+        container.appendChild(wrap);
+      }
+    }
+
+    function renderFeedback(userMask, userEv, isWarn, dealtHand = state.hand, switchedToOpt = false) {
+      const panel = $('feedbackPanel');
+      panel.classList.remove('hidden');
+
+      const diff = state.bestEv - userEv;
+      const isOptimal = diff < 0.0005;
+      const bestDesc = describeHold(dealtHand, state.bestMask, state.gameKey);
+      const userDesc = describeHold(dealtHand, userMask, state.gameKey);
+
+      panel.className = 'bg-[var(--card)] border rounded-xl p-3 sm:p-4 space-y-3 ' + (
+        isOptimal ? 'border-[var(--success)]' : (isWarn ? 'border-[var(--warning)]' : 'border-[var(--error)]')
+      );
+
+      if (isOptimal) {
+        $('feedbackHeader').innerHTML = `<span class="text-[var(--success)]">✓ Optimal Play!</span>`;
+        $('feedbackSummary').innerHTML = state.hintUsed
+          ? `You played the optimal hold (<strong>${bestDesc}</strong>, EV <strong>${state.bestEv.toFixed(2)} cr</strong>) with a hint.`
+          : `<strong>${bestDesc}</strong> is the mathematically optimal hold (EV: <strong>${state.bestEv.toFixed(2)} cr</strong>).`;
+      } else {
+        const badgeColor = isWarn ? 'text-[var(--warning)]' : 'text-[var(--error)]';
+        const title = isWarn ? '⚠ Suboptimal Hold Detected' : (switchedToOpt ? 'Switched to Optimal Hold' : '✗ Suboptimal Play');
+        $('feedbackHeader').innerHTML = `<span class="${badgeColor}">${title}</span> <span class="text-xs font-mono px-1.5 py-0.5 rounded bg-[var(--content)] text-[var(--muted-foreground)]">-${diff.toFixed(2)} cr EV</span>`;
+        $('feedbackSummary').innerHTML = `Your hold (<strong>${userDesc}</strong>, EV ${userEv.toFixed(2)}) gives up <strong>${diff.toFixed(2)} credits</strong> vs. <strong>${bestDesc}</strong> (EV ${state.bestEv.toFixed(2)}).`;
+      }
+
+      if (isWarn) {
+        $('warnActions').classList.remove('hidden');
+      } else {
+        $('warnActions').classList.add('hidden');
+      }
+
+      // Render top 4 plays + user's play if not in top 4
+      const ranked = getRankedHolds(state.evs);
+      const top = ranked.slice(0, 4);
+      const userInTop = top.some(x => x.mask === userMask);
+      if (!userInTop) {
+        const userIdx = ranked.findIndex(x => x.mask === userMask);
+        top.push({ ...ranked[userIdx], explicitRank: userIdx + 1 });
+      }
+
+      const tbody = $('evTableBody');
+      tbody.innerHTML = '';
+      top.forEach((item, idx) => {
+        const rankNum = item.explicitRank || (idx + 1);
+        const isUser = item.mask === userMask;
+        const isBest = idx === 0;
+        const keptCards = [];
+        for (let i = 0; i < 5; i++) if (item.mask & (1 << i)) keptCards.push(formatCardHtml(dealtHand[i]));
+        const cardsHtml = keptCards.length ? keptCards.join(' ') : '<span class="text-[var(--muted-foreground)]">None</span>';
+        const d = item.ev5 - state.bestEv;
+
+        const tr = document.createElement('tr');
+        tr.className = 'border-b border-[var(--card-border)] ' + (isBest ? 'bg-[var(--content)]/60' : '');
+        tr.innerHTML = `
+          <td class="py-1.5 pr-2">
+            #${rankNum}
+            ${isBest ? '<span class="ml-1 text-[11px] px-1 py-0.5 rounded bg-[var(--success)]/20 text-[var(--success)]">BEST</span>' : ''}
+            ${isUser && !isBest ? '<span class="ml-1 text-[11px] px-1 py-0.5 rounded bg-[var(--error)]/20 text-[var(--error)]">YOU</span>' : ''}
+            ${isUser && isBest ? '<span class="ml-1 text-[11px] px-1 py-0.5 rounded bg-[var(--primary)]/20 text-[var(--primary)]">YOU</span>' : ''}
+          </td>
+          <td class="py-1.5 px-2 whitespace-nowrap">${cardsHtml}</td>
+          <td class="py-1.5 px-2 font-sans">${describeHold(dealtHand, item.mask, state.gameKey)}</td>
+          <td class="py-1.5 px-2 text-right font-semibold">${item.ev5.toFixed(3)}</td>
+          <td class="py-1.5 pl-2 text-right ${d < -0.0005 ? 'text-[var(--error)]' : 'text-[var(--success)]'}">${d < -0.0005 ? d.toFixed(3) : '0.000'}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderPaytable() {
+      const g = GAMES[state.gameKey];
+      $('paytableTitle').textContent = `${g.name} — Theoretical RTP: ${g.rtp.toFixed(2)}%`;
+      const tbody = $('paytableBody');
+      tbody.innerHTML = '';
+      for (const [label, cols, key] of g.rows) {
+        const isHit = state.winningKey && state.winningKey === key;
+        const tr = document.createElement('tr');
+        tr.className = 'border-b border-[var(--card-border)] ' + (isHit ? 'bg-[var(--success)]/20 font-bold text-[var(--success)]' : '');
+        tr.innerHTML = `
+          <td class="py-1 pr-2 font-sans">${label}</td>
+          <td class="py-1 px-2 text-right">${cols[0]}</td>
+          <td class="py-1 px-2 text-right">${cols[1]}</td>
+          <td class="py-1 px-2 text-right">${cols[2]}</td>
+          <td class="py-1 px-2 text-right">${cols[3]}</td>
+          <td class="py-1 pl-2 text-right font-semibold ${isHit ? '' : 'text-[var(--primary)]'}">${cols[4]}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    function renderStats() {
+      const g = GAMES[state.gameKey];
+      $('statCredits').textContent = String(state.credits);
+      $('statHands').textContent = `${state.handsPlayed} ${state.handsPlayed === 1 ? 'hand' : 'hands'}`;
+      $('statGameRtp').textContent = `/ ${g.rtp.toFixed(2)}%`;
+
+      if (state.handsPlayed === 0) {
+        $('statAccuracy').textContent = '—';
+        $('statEvLost').textContent = '0.00';
+        $('statEffRtp').textContent = '—';
+      } else {
+        const acc = (state.optimalHands / state.handsPlayed) * 100;
+        const evLost = Math.max(0, state.totalOptimalEv - state.totalUserEv);
+        const avgLossPerHand = evLost / state.handsPlayed; // credits per 5-coin hand
+        const effRtp = Math.max(0, g.rtp - (avgLossPerHand / 5) * 100);
+        $('statAccuracy').textContent = `${acc.toFixed(1)}%`;
+        $('statEvLost').textContent = evLost.toFixed(2);
+        $('statEffRtp').textContent = `${effRtp.toFixed(2)}%`;
+      }
+    }
+
+    function renderMistakes() {
+      const panel = $('historyPanel');
+      if (state.mistakes.length === 0) {
+        panel.classList.add('hidden');
+        return;
+      }
+      panel.classList.remove('hidden');
+      $('mistakeCountBadge').textContent = `${state.mistakes.length} logged`;
+      const list = $('mistakeList');
+      list.innerHTML = '';
+      for (const m of state.mistakes) {
+        const dealtHtml = m.dealt.map(formatCardHtml).join(' ');
+        const row = document.createElement('div');
+        row.className = 'py-2 flex flex-wrap items-center justify-between gap-2';
+        row.innerHTML = `
+          <div class="space-y-0.5">
+            <div class="font-mono text-xs">${dealtHtml} <span class="text-[var(--muted-foreground)] font-sans ml-1">(${m.gameName})</span></div>
+            <div class="text-[var(--muted-foreground)]">
+              Held: <span class="text-[var(--error)]">${m.userDesc}</span> → Best: <span class="text-[var(--success)]">${m.bestDesc}</span>
+            </div>
+          </div>
+          <div class="font-mono font-semibold text-[var(--error)]">-${m.diff.toFixed(2)} cr</div>
+        `;
+        list.appendChild(row);
+      }
+    }
+
+    function renderButtons() {
+      const mainBtn = $('mainActionBtn');
+      const hintBtn = $('hintBtn');
+      const clearBtn = $('clearHoldsBtn');
+
+      if (state.phase === 'dealt' || state.phase === 'warn') {
+        mainBtn.textContent = 'Draw';
+        hintBtn.disabled = false;
+        clearBtn.disabled = false;
+      } else {
+        mainBtn.textContent = 'Deal (5 cr)';
+        hintBtn.disabled = true;
+        clearBtn.disabled = true;
+      }
+    }
+
+    function renderAll() {
+      renderCards(state.phase === 'warn');
+      renderPaytable();
+      renderStats();
+      renderMistakes();
+      renderButtons();
+    }
+
+    // =========================================================================
+    // 6. EVENT LISTENERS
+    // =========================================================================
+    $('mainActionBtn').addEventListener('click', () => {
+      if (state.phase === 'dealt' || state.phase === 'warn') attemptDraw(false);
+      else dealNewHand();
+    });
+
+    $('hintBtn').addEventListener('click', showHint);
+
+    $('clearHoldsBtn').addEventListener('click', () => {
+      if (state.phase !== 'dealt' && state.phase !== 'warn') return;
+      state.holds = [false, false, false, false, false];
+      if (state.phase === 'warn') state.phase = 'dealt';
+      renderCards();
+    });
+
+    $('useOptimalBtn').addEventListener('click', applyOptimalAndDraw);
+    $('drawAnywayBtn').addEventListener('click', () => attemptDraw(true));
+
+    $('togglePaytableBtn').addEventListener('click', () => {
+      state.showPaytable = !state.showPaytable;
+      $('paytablePanel').classList.toggle('hidden', !state.showPaytable);
+    });
+
+    $('gameSelect').addEventListener('change', (e) => {
+      state.gameKey = e.target.value;
+      if (state.phase === 'dealt' || state.phase === 'warn') {
+        // Re-solve current hand for the newly selected paytable
+        state.evs = solveAll32(state.hand, GAMES[state.gameKey].pay);
+        const ranked = getRankedHolds(state.evs);
+        state.bestMask = ranked[0].mask;
+        state.bestEv = ranked[0].ev5;
+        state.phase = 'dealt';
+        $('feedbackPanel').classList.add('hidden');
+      }
+      renderAll();
+    });
+
+    $('feedbackMode').addEventListener('change', (e) => {
+      state.feedbackMode = e.target.value;
+    });
+
+    $('dealMode').addEventListener('change', (e) => {
+      state.dealMode = e.target.value;
+    });
+
+    $('resetStatsBtn').addEventListener('click', () => {
+      state.credits = 500;
+      state.handsPlayed = 0;
+      state.optimalHands = 0;
+      state.totalOptimalEv = 0;
+      state.totalUserEv = 0;
+      state.mistakes = [];
+      $('statLastWin').textContent = '';
+      renderAll();
+    });
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+      if (e.key >= '1' && e.key <= '5') {
+        if (state.phase === 'dealt' || state.phase === 'warn') {
+          const idx = Number(e.key) - 1;
+          state.holds[idx] = !state.holds[idx];
+          if (state.phase === 'warn') state.phase = 'dealt';
+          renderCards();
+        }
+      } else if (e.code === 'Space' || e.key === 'Enter') {
+        e.preventDefault();
+        if (state.phase === 'dealt' || state.phase === 'warn') attemptDraw(false);
+        else dealNewHand();
+      } else if (e.key === 'h' || e.key === 'H') {
+        showHint();
+      }
+    });
+
+    // Initial render
+    renderAll();
+  </script>
+</body>
+</html>
