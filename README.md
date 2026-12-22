@@ -2,6 +2,8 @@
 
 A personal hub for small AI-assisted web apps, hosted on **Cloudflare Workers Static Assets** and designed to work smoothly on any phone, tablet, or computer.
 
+**Live site:** https://ai-slop.erikslee.workers.dev/
+
 ## Project Structure
 
 ```text
