@@ -1,5 +1,13 @@
 [
   {
+    "id": "ms-pacman",
+    "name": "Ms. Pac-Man Arcade",
+    "description": "1982 Midway arcade tribute with 4 rotating neon mazes, Blinky/Pinky/Inky/Sue AI, bouncing bonus fruit, CRT scanlines, and synthesized arcade audio.",
+    "path": "./apps/ms-pacman/",
+    "icon": "🎀",
+    "tags": ["games", "arcade"]
+  },
+  {
     "id": "stampede-slot",
     "name": "Stampede Classic Slot",
     "description": "Vintage 3-reel mechanical stepper slot emulator with pull lever, weighted reels, 2×/4× Stampede Wilds, illuminated glass paytable, and mechanical sound effects.",
